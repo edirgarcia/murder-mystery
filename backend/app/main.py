@@ -43,6 +43,10 @@ from .trading_city.config import MAX_PLAYERS as TC_MAX_PLAYERS
 from .trading_city.game_state import store as tc_store
 from .trading_city.info import build_game_info as tc_build_game_info
 from .trading_city.routes import game as tc_game
+from .candy_tasting.config import MAX_PLAYERS as CT_MAX_PLAYERS
+from .candy_tasting.game_state import store as ct_store
+from .candy_tasting.info import build_game_info as ct_build_game_info
+from .candy_tasting.routes import game as ct_game
 
 
 @dataclass(frozen=True)
@@ -68,6 +72,7 @@ GAMES: tuple[GameRegistration, ...] = (
     GameRegistration("prisoners-dilemma", "/api/pd/games", pd_store, PD_MAX_PLAYERS, pd_build_game_info, pd_game.router),
     GameRegistration("basta", "/api/ba/games", ba_store, BA_MAX_PLAYERS, ba_build_game_info, ba_game.router),
     GameRegistration("trading-city", "/api/tc/games", tc_store, TC_MAX_PLAYERS, tc_build_game_info, tc_game.router),
+    GameRegistration("candy-tasting", "/api/ct/games", ct_store, CT_MAX_PLAYERS, ct_build_game_info, ct_game.router),
 )
 
 app = FastAPI(title="Party Games Platform", version="0.2.0")

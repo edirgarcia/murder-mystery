@@ -11,6 +11,7 @@ const GAMES = [
   "prisoners-dilemma",
   "basta",
   "trading-city",
+  "candy-tasting",
 ];
 
 function multiSpaFallback(): Plugin {
