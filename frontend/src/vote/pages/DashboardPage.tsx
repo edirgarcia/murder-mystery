@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { buildWsUrl, getGameInfo, nextCandy } from "../api/http";
-import { useCT, useCTActions, useRestoreSession } from "../context/GameContext";
+import { buildWsUrl, getGameInfo, nextItem } from "../api/http";
+import { useVT, useCTActions, useRestoreSession } from "../context/GameContext";
 import { useWebSocket } from "@shared/hooks/useWebSocket";
 import type { WSEvent } from "@shared/types/game";
-import type { CTResults } from "../types/game";
+import type { VTResults } from "../types/game";
 
 export default function DashboardPage() {
   const { code } = useParams<{ code: string }>();
   const navigate = useNavigate();
-  const { state } = useCT();
-  const { addPlayer, candyChanged, setRatingsIn, setResults, syncGameInfo, setError } = useCTActions();
+  const { state } = useVT();
+  const { addPlayer, itemChanged, setRatingsIn, setResults, syncGameInfo, setError } = useCTActions();
   const [advancing, setAdvancing] = useState(false);
 
   useRestoreSession(code);
@@ -26,10 +26,10 @@ export default function DashboardPage() {
   const handleWSEvent = useCallback(
     (event: WSEvent) => {
       switch (event.event) {
-        case "candy_changed":
-          candyChanged(
-            event.data.current_candy as number,
-            event.data.candy_count as number,
+        case "item_changed":
+          itemChanged(
+            event.data.current_item as number,
+            event.data.item_count as number,
             event.data.ratings_in as number
           );
           setAdvancing(false);
@@ -44,12 +44,12 @@ export default function DashboardPage() {
           });
           break;
         case "game_over":
-          setResults(event.data.results as CTResults);
+          setResults(event.data.results as VTResults);
           navigate(`/result/${code}`);
           break;
       }
     },
-    [addPlayer, candyChanged, code, navigate, setRatingsIn, setResults]
+    [addPlayer, itemChanged, code, navigate, setRatingsIn, setResults]
   );
 
   const wsUrl = code && state.playerId ? buildWsUrl(code, state.playerId) : null;
@@ -59,7 +59,7 @@ export default function DashboardPage() {
     if (!code || !state.playerId) return;
     setAdvancing(true);
     try {
-      await nextCandy(code, state.playerId);
+      await nextItem(code, state.playerId);
     } catch (err: any) {
       setError(err.message);
       setAdvancing(false);
@@ -67,7 +67,7 @@ export default function DashboardPage() {
   }
 
   const total = state.players.length;
-  const isLast = state.currentCandy >= state.candyCount;
+  const isLast = state.currentItem >= state.itemCount;
   const pct = total > 0 ? Math.min(100, (state.ratingsIn / total) * 100) : 0;
   const allIn = total > 0 && state.ratingsIn >= total;
 
@@ -75,15 +75,15 @@ export default function DashboardPage() {
     <div className="flex min-h-screen flex-col items-center justify-center px-4 py-8">
       <div className="w-full max-w-3xl space-y-8 text-center">
         <p className="text-sm uppercase tracking-[0.35em] text-mystery-300">
-          Candy {state.currentCandy} of {state.candyCount}
+          Item {state.currentItem} of {state.itemCount}
         </p>
 
         <div className="rounded-[40px] border border-white/10 bg-mystery-800/80 px-6 py-14 shadow-2xl">
-          <p className="text-7xl">🍬</p>
+          <p className="text-7xl">🗳️</p>
           <h1 className="mt-4 text-7xl font-bold text-white md:text-8xl">
-            candy{state.currentCandy || "…"}
+            item{state.currentItem || "…"}
           </h1>
-          <p className="mt-4 text-xl text-mystery-200">Taste it, then rate it 1–10 on your phone.</p>
+          <p className="mt-4 text-xl text-mystery-200">Check it out, then rate it 1–10 on your phone.</p>
         </div>
 
         <div className="mx-auto max-w-xl space-y-2">
@@ -104,16 +104,16 @@ export default function DashboardPage() {
         <div className="mx-auto h-2 max-w-xl overflow-hidden rounded-full bg-mystery-900/60">
           <div
             className="h-full bg-amber-300/70"
-            style={{ width: `${(state.currentCandy / state.candyCount) * 100}%` }}
+            style={{ width: `${(state.currentItem / state.itemCount) * 100}%` }}
           />
         </div>
 
         <button
           onClick={handleNext}
-          disabled={advancing || !state.currentCandy}
+          disabled={advancing || !state.currentItem}
           className="w-full max-w-xl rounded-[28px] bg-gradient-to-r from-pink-500 to-amber-400 px-6 py-5 text-xl font-semibold text-white shadow-xl transition hover:opacity-95 disabled:opacity-40"
         >
-          {advancing ? "..." : isLast ? "Finish & Show Results 🏆" : `Next: candy${state.currentCandy + 1} →`}
+          {advancing ? "..." : isLast ? "Finish & Show Results 🏆" : `Next: item${state.currentItem + 1} →`}
         </button>
 
         {state.error && <p className="text-sm text-red-300">{state.error}</p>}

@@ -1,21 +1,21 @@
-"""Pure functions for Candy Tasting results."""
+"""Pure functions for Vote results."""
 
 from __future__ import annotations
 
 from .config import MAX_RATING, MIN_RATING
 
-# ratings: {player_id: {candy_number: rating}}
+# ratings: {player_id: {item_number: rating}}
 Ratings = dict[str, dict[int, int]]
 
 
-def candy_averages(ratings: Ratings, candy_count: int) -> list[dict]:
-    """Average rating per candy, in candy order. average is None if nobody rated it."""
+def item_averages(ratings: Ratings, item_count: int) -> list[dict]:
+    """Average rating per item, in item order. average is None if nobody rated it."""
     rows = []
-    for candy in range(1, candy_count + 1):
-        values = [r[candy] for r in ratings.values() if candy in r]
+    for item in range(1, item_count + 1):
+        values = [r[item] for r in ratings.values() if item in r]
         rows.append(
             {
-                "candy": candy,
+                "item": item,
                 "average": round(sum(values) / len(values), 2) if values else None,
                 "count": len(values),
             }
@@ -23,8 +23,8 @@ def candy_averages(ratings: Ratings, candy_count: int) -> list[dict]:
     return rows
 
 
-def taste_distance(a: dict[int, int], b: dict[int, int]) -> tuple[float, int] | None:
-    """Mean absolute rating difference over candies both players rated."""
+def rating_distance(a: dict[int, int], b: dict[int, int]) -> tuple[float, int] | None:
+    """Mean absolute rating difference over items both players rated."""
     shared = a.keys() & b.keys()
     if not shared:
         return None
@@ -36,7 +36,7 @@ def closest_matches(ratings: Ratings, names: dict[str, str]) -> dict[str, dict |
     """For each player, the other player with the most similar ratings.
 
     Smaller mean absolute difference wins; ties go to the pair with more
-    candies in common, then to the name alphabetically (deterministic).
+    items in common, then to the name alphabetically (deterministic).
     """
     span = MAX_RATING - MIN_RATING
     result: dict[str, dict | None] = {}
@@ -45,7 +45,7 @@ def closest_matches(ratings: Ratings, names: dict[str, str]) -> dict[str, dict |
         for other in names:
             if other == pid:
                 continue
-            dist = taste_distance(ratings.get(pid, {}), ratings.get(other, {}))
+            dist = rating_distance(ratings.get(pid, {}), ratings.get(other, {}))
             if dist is None:
                 continue
             mad, shared = dist
@@ -98,10 +98,10 @@ def player_moods(ratings: Ratings, names: dict[str, str]) -> dict:
     return out
 
 
-def build_results(ratings: Ratings, names: dict[str, str], candy_count: int) -> dict:
+def build_results(ratings: Ratings, names: dict[str, str], item_count: int) -> dict:
     return {
-        "candy_count": candy_count,
-        "averages": candy_averages(ratings, candy_count),
+        "item_count": item_count,
+        "averages": item_averages(ratings, item_count),
         "matches": closest_matches(ratings, names),
         "moods": player_moods(ratings, names),
     }

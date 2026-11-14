@@ -1,12 +1,12 @@
 import { useEffect } from "react";
 import { useParams } from "react-router-dom";
 import { getGameInfo } from "../api/http";
-import { useCT, useCTActions, useRestoreSession } from "../context/GameContext";
+import { useVT, useCTActions, useRestoreSession } from "../context/GameContext";
 import { MAX_RATING } from "../types/game";
 
 export default function ResultPage() {
   const { code } = useParams<{ code: string }>();
-  const { state } = useCT();
+  const { state } = useVT();
   const { syncGameInfo } = useCTActions();
 
   useRestoreSession(code);
@@ -36,18 +36,18 @@ export default function ResultPage() {
     <div className="min-h-screen px-4 py-8">
       <div className="mx-auto max-w-3xl space-y-6">
         <section className="rounded-[36px] border border-white/10 bg-mystery-800/80 p-8 text-center shadow-xl">
-          <p className="text-sm uppercase tracking-[0.35em] text-mystery-300">Tasting Results</p>
-          <h1 className="mt-3 text-4xl font-bold text-white">🍬 The Verdict</h1>
+          <p className="text-sm uppercase tracking-[0.35em] text-mystery-300">Vote Results</p>
+          <h1 className="mt-3 text-4xl font-bold text-white">🗳️ The Verdict</h1>
         </section>
 
         {!state.isHost && (
           <section className="rounded-[28px] border border-pink-400/30 bg-pink-500/10 p-6 text-center shadow-xl">
-            <p className="text-sm uppercase tracking-[0.25em] text-pink-200">Your closest taste match</p>
+            <p className="text-sm uppercase tracking-[0.25em] text-pink-200">Your closest match</p>
             {myMatch ? (
               <>
                 <h2 className="mt-2 text-4xl font-bold text-white">{myMatch.player_name}</h2>
                 <p className="mt-2 text-mystery-200">
-                  {myMatch.similarity}% match across {myMatch.shared} candies
+                  {myMatch.similarity}% match across {myMatch.shared} items
                 </p>
               </>
             ) : (
@@ -84,11 +84,11 @@ export default function ResultPage() {
         )}
 
         <section className="rounded-[28px] border border-white/10 bg-mystery-800/80 p-6 shadow-xl">
-          <h2 className="mb-4 text-2xl font-semibold text-white">Average rating per candy</h2>
+          <h2 className="mb-4 text-2xl font-semibold text-white">Average rating per item</h2>
           <ul className="space-y-2">
             {results.averages.map((a) => (
-              <li key={a.candy} className="flex items-center gap-3">
-                <span className="w-20 shrink-0 text-sm text-mystery-200">candy{a.candy}</span>
+              <li key={a.item} className="flex items-center gap-3">
+                <span className="w-20 shrink-0 text-sm text-mystery-200">item{a.item}</span>
                 <div className="h-6 flex-1 overflow-hidden rounded-full bg-mystery-700">
                   {a.average !== null && (
                     <div
@@ -111,7 +111,7 @@ export default function ResultPage() {
 
         {state.isHost && (
           <section className="rounded-[28px] border border-white/10 bg-mystery-800/80 p-6 shadow-xl">
-            <h2 className="mb-4 text-2xl font-semibold text-white">Closest taste matches</h2>
+            <h2 className="mb-4 text-2xl font-semibold text-white">Closest matches</h2>
             <ul className="space-y-2">
               {Object.entries(results.matches).map(([pid, m]) => (
                 <li key={pid} className="flex items-center justify-between rounded-xl bg-mystery-700/50 px-4 py-3">

@@ -9,53 +9,53 @@ import {
 } from "react";
 import type { GamePhase } from "@shared/types/game";
 import { useSessionRestore } from "@shared/hooks/useRestoreSession";
-import type { CTGameInfo, CTPlayerInfo, CTResults } from "../types/game";
+import type { VTGameInfo, VTPlayerInfo, VTResults } from "../types/game";
 
-interface CTState {
+interface VTState {
   code: string | null;
   playerId: string | null;
   playerName: string | null;
   isHost: boolean;
   phase: GamePhase | null;
-  players: CTPlayerInfo[];
-  candyCount: number;
-  currentCandy: number;
+  players: VTPlayerInfo[];
+  itemCount: number;
+  currentItem: number;
   ratingsIn: number;
   myRatings: Record<number, number>;
-  results: CTResults | null;
+  results: VTResults | null;
   error: string | null;
 }
 
-type CTAction =
+type VTAction =
   | { type: "SET_GAME"; code: string; playerId: string; playerName: string; isHost: boolean }
   | { type: "SET_PHASE"; phase: GamePhase }
-  | { type: "SET_PLAYERS"; players: CTPlayerInfo[] }
-  | { type: "ADD_PLAYER"; player: CTPlayerInfo }
-  | { type: "SYNC_GAME_INFO"; info: CTGameInfo }
-  | { type: "CANDY_CHANGED"; currentCandy: number; candyCount: number; ratingsIn: number }
+  | { type: "SET_PLAYERS"; players: VTPlayerInfo[] }
+  | { type: "ADD_PLAYER"; player: VTPlayerInfo }
+  | { type: "SYNC_GAME_INFO"; info: VTGameInfo }
+  | { type: "ITEM_CHANGED"; currentItem: number; itemCount: number; ratingsIn: number }
   | { type: "SET_RATINGS_IN"; ratingsIn: number }
-  | { type: "SET_MY_RATING"; candy: number; rating: number }
+  | { type: "SET_MY_RATING"; item: number; rating: number }
   | { type: "SET_MY_RATINGS"; ratings: Record<number, number> }
-  | { type: "SET_RESULTS"; results: CTResults }
+  | { type: "SET_RESULTS"; results: VTResults }
   | { type: "SET_ERROR"; error: string }
   | { type: "CLEAR_ERROR" };
 
-const initialState: CTState = {
+const initialState: VTState = {
   code: null,
   playerId: null,
   playerName: null,
   isHost: false,
   phase: null,
   players: [],
-  candyCount: 15,
-  currentCandy: 0,
+  itemCount: 15,
+  currentItem: 0,
   ratingsIn: 0,
   myRatings: {},
   results: null,
   error: null,
 };
 
-function reducer(state: CTState, action: CTAction): CTState {
+function reducer(state: VTState, action: VTAction): VTState {
   switch (action.type) {
     case "SET_GAME":
       return {
@@ -78,23 +78,23 @@ function reducer(state: CTState, action: CTAction): CTState {
         ...state,
         phase: action.info.phase,
         players: action.info.players,
-        candyCount: action.info.candy_count,
-        currentCandy: action.info.current_candy,
+        itemCount: action.info.item_count,
+        currentItem: action.info.current_item,
         ratingsIn: action.info.ratings_in,
         results: action.info.results,
       };
-    case "CANDY_CHANGED":
+    case "ITEM_CHANGED":
       return {
         ...state,
         phase: "playing",
-        currentCandy: action.currentCandy,
-        candyCount: action.candyCount,
+        currentItem: action.currentItem,
+        itemCount: action.itemCount,
         ratingsIn: action.ratingsIn,
       };
     case "SET_RATINGS_IN":
       return { ...state, ratingsIn: action.ratingsIn };
     case "SET_MY_RATING":
-      return { ...state, myRatings: { ...state.myRatings, [action.candy]: action.rating } };
+      return { ...state, myRatings: { ...state.myRatings, [action.item]: action.rating } };
     case "SET_MY_RATINGS":
       return { ...state, myRatings: action.ratings };
     case "SET_RESULTS":
@@ -108,44 +108,44 @@ function reducer(state: CTState, action: CTAction): CTState {
   }
 }
 
-const CTContext = createContext<{ state: CTState; dispatch: Dispatch<CTAction> } | null>(null);
+const VTContext = createContext<{ state: VTState; dispatch: Dispatch<VTAction> } | null>(null);
 
-export function CTProvider({ children }: { children: ReactNode }) {
+export function VTProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(reducer, initialState);
   const value = useMemo(() => ({ state, dispatch }), [state]);
-  return <CTContext.Provider value={value}>{children}</CTContext.Provider>;
+  return <VTContext.Provider value={value}>{children}</VTContext.Provider>;
 }
 
-export function useCT() {
-  const ctx = useContext(CTContext);
-  if (!ctx) throw new Error("useCT must be used within CTProvider");
+export function useVT() {
+  const ctx = useContext(VTContext);
+  if (!ctx) throw new Error("useVT must be used within VTProvider");
   return ctx;
 }
 
 export function useRestoreSession(code: string | undefined) {
-  const { state } = useCT();
+  const { state } = useVT();
   const { setGame } = useCTActions();
-  useSessionRestore("ct", code, state.playerId, setGame);
+  useSessionRestore("vt", code, state.playerId, setGame);
 }
 
 export function useCTActions() {
-  const { dispatch } = useCT();
+  const { dispatch } = useVT();
   return useMemo(
     () => ({
       setGame: (code: string, playerId: string, playerName: string, isHost: boolean) =>
         dispatch({ type: "SET_GAME", code, playerId, playerName, isHost }),
       setPhase: (phase: GamePhase) => dispatch({ type: "SET_PHASE", phase }),
-      setPlayers: (players: CTPlayerInfo[]) => dispatch({ type: "SET_PLAYERS", players }),
-      addPlayer: (player: CTPlayerInfo) => dispatch({ type: "ADD_PLAYER", player }),
-      syncGameInfo: (info: CTGameInfo) => dispatch({ type: "SYNC_GAME_INFO", info }),
-      candyChanged: (currentCandy: number, candyCount: number, ratingsIn: number) =>
-        dispatch({ type: "CANDY_CHANGED", currentCandy, candyCount, ratingsIn }),
+      setPlayers: (players: VTPlayerInfo[]) => dispatch({ type: "SET_PLAYERS", players }),
+      addPlayer: (player: VTPlayerInfo) => dispatch({ type: "ADD_PLAYER", player }),
+      syncGameInfo: (info: VTGameInfo) => dispatch({ type: "SYNC_GAME_INFO", info }),
+      itemChanged: (currentItem: number, itemCount: number, ratingsIn: number) =>
+        dispatch({ type: "ITEM_CHANGED", currentItem, itemCount, ratingsIn }),
       setRatingsIn: (ratingsIn: number) => dispatch({ type: "SET_RATINGS_IN", ratingsIn }),
-      setMyRating: (candy: number, rating: number) =>
-        dispatch({ type: "SET_MY_RATING", candy, rating }),
+      setMyRating: (item: number, rating: number) =>
+        dispatch({ type: "SET_MY_RATING", item, rating }),
       setMyRatings: (ratings: Record<number, number>) =>
         dispatch({ type: "SET_MY_RATINGS", ratings }),
-      setResults: (results: CTResults) => dispatch({ type: "SET_RESULTS", results }),
+      setResults: (results: VTResults) => dispatch({ type: "SET_RESULTS", results }),
       setError: (error: string) => dispatch({ type: "SET_ERROR", error }),
       clearError: () => dispatch({ type: "CLEAR_ERROR" }),
     }),

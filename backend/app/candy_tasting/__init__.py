@@ -1,1 +1,0 @@
-"""Candy Tasting game package."""

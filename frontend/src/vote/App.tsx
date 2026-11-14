@@ -1,5 +1,5 @@
 import { BrowserRouter, Route, Routes } from "react-router-dom";
-import { CTProvider } from "./context/GameContext";
+import { VTProvider } from "./context/GameContext";
 import DashboardPage from "./pages/DashboardPage";
 import HomePage from "./pages/HomePage";
 import LobbyPage from "./pages/LobbyPage";
@@ -8,8 +8,8 @@ import ResultPage from "./pages/ResultPage";
 
 export default function App() {
   return (
-    <CTProvider>
-      <BrowserRouter basename="/candy-tasting">
+    <VTProvider>
+      <BrowserRouter basename="/vote">
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/lobby/:code" element={<LobbyPage />} />
@@ -18,6 +18,6 @@ export default function App() {
           <Route path="/result/:code" element={<ResultPage />} />
         </Routes>
       </BrowserRouter>
-    </CTProvider>
+    </VTProvider>
   );
 }

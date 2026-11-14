@@ -20,7 +20,7 @@ export default function HomePage() {
     setError("");
     try {
       const { code, host_id } = await createGame(hostName);
-      saveSession("ct", { playerId: host_id, code, isHost: true });
+      saveSession("vt", { playerId: host_id, code, isHost: true });
       setGame(code, host_id, hostName, true);
       navigate(`/lobby/${code}`);
     } catch (err: any) {
@@ -38,7 +38,7 @@ export default function HomePage() {
     try {
       const code = joinCode.trim().toUpperCase();
       const { player_id } = await joinGame(code, name.trim());
-      saveSession("ct", { playerId: player_id, code, isHost: false });
+      saveSession("vt", { playerId: player_id, code, isHost: false });
       setGame(code, player_id, name.trim(), false);
       const info = await getGameInfo(code);
       setPlayers(info.players);
@@ -56,19 +56,19 @@ export default function HomePage() {
       <div className="mx-auto flex min-h-[calc(100vh-5rem)] max-w-4xl items-center">
         <div className="grid w-full gap-8 lg:grid-cols-[1.1fr_0.9fr]">
           <section className="space-y-5">
-            <p className="text-sm uppercase tracking-[0.35em] text-mystery-300">Group Tasting</p>
+            <p className="text-sm uppercase tracking-[0.35em] text-mystery-300">Group Vote</p>
             <h1 className="max-w-xl text-5xl font-bold leading-tight text-white md:text-6xl">
-              Candy Tasting 🍬
+              Vote 🗳️
             </h1>
             <p className="max-w-xl text-lg leading-8 text-mystery-200">
-              Everyone joins on their phone and rates each candy from 1 to 10 as the host steps
-              through them. At the end: the average score for every candy and your closest taste
+              Everyone joins on their phone and rates each item from 1 to 10 as the host steps
+              through them. At the end: the average score for every item and your closest
               match.
             </p>
             <div className="flex flex-wrap gap-3 text-sm text-mystery-200">
-              <span className="rounded-full border border-pink-400/30 bg-pink-500/10 px-4 py-2">12, 15 or 20 candies</span>
+              <span className="rounded-full border border-pink-400/30 bg-pink-500/10 px-4 py-2">10, 15 or 20 items</span>
               <span className="rounded-full border border-amber-300/30 bg-amber-300/10 px-4 py-2">Rate 1–10</span>
-              <span className="rounded-full border border-emerald-300/30 bg-emerald-300/10 px-4 py-2">Find your taste twin</span>
+              <span className="rounded-full border border-emerald-300/30 bg-emerald-300/10 px-4 py-2">Find your match</span>
             </div>
           </section>
 

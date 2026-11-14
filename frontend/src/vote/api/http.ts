@@ -1,41 +1,41 @@
 import { createLobbyApi, request } from "@shared/api/http";
-import type { CTGameInfo } from "../types/game";
+import type { VTGameInfo } from "../types/game";
 
-const BASE = "/candy-tasting/api/ct/games";
+const BASE = "/vote/api/vt/games";
 
 const lobby = createLobbyApi(BASE);
 export const createGame = lobby.createGame;
 export const joinGame = lobby.joinGame;
 
-export function getGameInfo(code: string): Promise<CTGameInfo> {
-  return lobby.getGameInfo<CTGameInfo>(code);
+export function getGameInfo(code: string): Promise<VTGameInfo> {
+  return lobby.getGameInfo<VTGameInfo>(code);
 }
 
-export async function startGame(code: string, hostId: string, candyCount: number): Promise<void> {
+export async function startGame(code: string, hostId: string, itemCount: number): Promise<void> {
   await request(`${BASE}/${code}/start`, {
     method: "POST",
     headers: { "X-Player-Id": hostId },
-    body: JSON.stringify({ candy_count: candyCount }),
+    body: JSON.stringify({ item_count: itemCount }),
   });
 }
 
-export async function nextCandy(code: string, hostId: string): Promise<void> {
+export async function nextItem(code: string, hostId: string): Promise<void> {
   await request(`${BASE}/${code}/next`, {
     method: "POST",
     headers: { "X-Player-Id": hostId },
   });
 }
 
-export async function rateCandy(
+export async function rateItem(
   code: string,
   playerId: string,
-  candy: number,
+  item: number,
   rating: number
 ): Promise<void> {
   await request(`${BASE}/${code}/rate`, {
     method: "POST",
     headers: { "X-Player-Id": playerId },
-    body: JSON.stringify({ candy, rating }),
+    body: JSON.stringify({ item, rating }),
   });
 }
 
@@ -51,5 +51,5 @@ export async function getMyRatings(
 
 export function buildWsUrl(code: string, playerId: string): string {
   const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-  return `${protocol}//${window.location.host}/candy-tasting/api/ct/games/${code}/ws?player_id=${playerId}`;
+  return `${protocol}//${window.location.host}/vote/api/vt/games/${code}/ws?player_id=${playerId}`;
 }

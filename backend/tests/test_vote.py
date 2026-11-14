@@ -1,12 +1,12 @@
-"""Tests for the Candy Tasting game."""
+"""Tests for the Vote game."""
 
 from fastapi.testclient import TestClient
 
-from app.candy_tasting.game_state import store
-from app.candy_tasting.scoring import candy_averages, closest_matches, player_moods
+from app.vote.game_state import store
+from app.vote.scoring import item_averages, closest_matches, player_moods
 from app.main import app
 
-BASE = "/api/ct/games"
+BASE = "/api/vt/games"
 
 
 def setup_function() -> None:
@@ -24,9 +24,9 @@ def _create(client: TestClient, players: int = 3) -> tuple[str, str, list[str]]:
 
 def test_averages_and_matches() -> None:
     ratings = {"a": {1: 10, 2: 2}, "b": {1: 9, 2: 3}, "c": {1: 1, 2: 10}}
-    avgs = candy_averages(ratings, 3)
+    avgs = item_averages(ratings, 3)
     assert avgs[0]["average"] == round(20 / 3, 2)
-    assert avgs[2]["average"] is None  # nobody rated candy 3
+    assert avgs[2]["average"] is None  # nobody rated item 3
     matches = closest_matches(ratings, {"a": "Ann", "b": "Bob", "c": "Cy"})
     assert matches["a"]["player_name"] == "Bob"
     assert matches["b"]["player_name"] == "Ann"
@@ -55,29 +55,29 @@ def test_full_flow() -> None:
     code, host, (ann, bob, cy) = _create(client)
     h = lambda pid: {"X-Player-Id": pid}
 
-    # only 12/15/20 allowed
-    assert client.post(f"{BASE}/{code}/start", json={"candy_count": 13}, headers=h(host)).status_code == 422
-    assert client.post(f"{BASE}/{code}/start", json={"candy_count": 12}, headers=h(ann)).status_code == 403
-    assert client.post(f"{BASE}/{code}/start", json={"candy_count": 12}, headers=h(host)).status_code == 200
+    # only 10/15/20 allowed
+    assert client.post(f"{BASE}/{code}/start", json={"item_count": 12}, headers=h(host)).status_code == 422
+    assert client.post(f"{BASE}/{code}/start", json={"item_count": 10}, headers=h(ann)).status_code == 403
+    assert client.post(f"{BASE}/{code}/start", json={"item_count": 10}, headers=h(host)).status_code == 200
 
     info = client.get(f"{BASE}/{code}").json()
-    assert info["candy_count"] == 12 and info["current_candy"] == 1
+    assert info["item_count"] == 10 and info["current_item"] == 1
 
-    # can only rate the current candy; ratings are 1-10; host cannot rate
-    assert client.post(f"{BASE}/{code}/rate", json={"candy": 2, "rating": 5}, headers=h(ann)).status_code == 400
-    assert client.post(f"{BASE}/{code}/rate", json={"candy": 1, "rating": 11}, headers=h(ann)).status_code == 422
-    assert client.post(f"{BASE}/{code}/rate", json={"candy": 1, "rating": 5}, headers=h(host)).status_code == 403
+    # can only rate the current item; ratings are 1-10; host cannot rate
+    assert client.post(f"{BASE}/{code}/rate", json={"item": 2, "rating": 5}, headers=h(ann)).status_code == 400
+    assert client.post(f"{BASE}/{code}/rate", json={"item": 1, "rating": 11}, headers=h(ann)).status_code == 422
+    assert client.post(f"{BASE}/{code}/rate", json={"item": 1, "rating": 5}, headers=h(host)).status_code == 403
 
-    for candy in range(1, 13):
+    for item in range(1, 11):
         for pid, score in ((ann, 8), (bob, 7), (cy, 2)):
-            assert client.post(f"{BASE}/{code}/rate", json={"candy": candy, "rating": score}, headers=h(pid)).status_code == 200
+            assert client.post(f"{BASE}/{code}/rate", json={"item": item, "rating": score}, headers=h(pid)).status_code == 200
         assert client.get(f"{BASE}/{code}").json()["ratings_in"] == 3
         assert client.post(f"{BASE}/{code}/next", headers=h(host)).status_code == 200
 
     info = client.get(f"{BASE}/{code}").json()
     assert info["phase"] == "finished"
     res = info["results"]
-    assert len(res["averages"]) == 12 and res["averages"][0]["average"] == round(17 / 3, 2)
+    assert len(res["averages"]) == 10 and res["averages"][0]["average"] == round(17 / 3, 2)
     assert res["matches"][ann]["player_name"] == "Bob"
     assert res["moods"]["positive"]["player_names"] == ["Ann"]
     assert res["moods"]["negative"]["player_names"] == ["Cy"]

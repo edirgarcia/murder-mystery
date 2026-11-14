@@ -1,8 +1,8 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import App from "./candy-tasting/App";
+import App from "./vote/App";
 import "./index.css";
-import "./candy-tasting/theme.css";
+import "./vote/theme.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

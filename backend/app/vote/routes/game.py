@@ -1,4 +1,4 @@
-"""Candy Tasting game routes. The host drives the tasting from the main pane."""
+"""Vote game routes. The host drives the vote from the main pane."""
 
 from __future__ import annotations
 
@@ -7,30 +7,30 @@ from fastapi import APIRouter, Header, HTTPException
 from ...shared.models import GamePhase
 from ...shared.routes.ws import broadcast
 from ..config import MIN_PLAYERS
-from ..game_state import CTRoom, store
+from ..game_state import VTRoom, store
 from ..info import ratings_in
-from ..models import RateRequest, StartCTRequest
+from ..models import RateRequest, StartVTRequest
 from ..scoring import build_results
 
-router = APIRouter(prefix="/api/ct/games", tags=["ct-game"])
+router = APIRouter(prefix="/api/vt/games", tags=["vt-game"])
 
 
-def _get_room(code: str) -> CTRoom:
+def _get_room(code: str) -> VTRoom:
     room = store.get_room(code)
     if not room:
         raise HTTPException(status_code=404, detail="Game not found")
     return room
 
 
-def _require_host(room: CTRoom, client_id: str) -> None:
+def _require_host(room: VTRoom, client_id: str) -> None:
     if not store.is_host(room, client_id):
         raise HTTPException(status_code=403, detail="Only the host can do that")
 
 
-async def _announce_candy(room: CTRoom) -> None:
-    await broadcast(room, "candy_changed", {
-        "current_candy": room.current_candy,
-        "candy_count": room.candy_count,
+async def _announce_item(room: VTRoom) -> None:
+    await broadcast(room, "item_changed", {
+        "current_item": room.current_item,
+        "item_count": room.item_count,
         "ratings_in": ratings_in(room),
         "total_players": len(room.players),
     })
@@ -39,10 +39,10 @@ async def _announce_candy(room: CTRoom) -> None:
 @router.post("/{code}/start")
 async def start_game(
     code: str,
-    req: StartCTRequest | None = None,
+    req: StartVTRequest | None = None,
     x_player_id: str = Header(...),
 ) -> dict:
-    req = req or StartCTRequest()
+    req = req or StartVTRequest()
     room = _get_room(code)
     _require_host(room, x_player_id)
     if room.phase != GamePhase.LOBBY:
@@ -50,39 +50,39 @@ async def start_game(
     if len(room.players) < MIN_PLAYERS:
         raise HTTPException(status_code=400, detail=f"Need at least {MIN_PLAYERS} players")
 
-    room.candy_count = req.candy_count
-    room.current_candy = 1
+    room.item_count = req.item_count
+    room.current_item = 1
     room.ratings = {p.id: {} for p in room.players}
     room.results = None
     room.phase = GamePhase.PLAYING
 
-    await broadcast(room, "game_started", {"candy_count": room.candy_count})
-    await _announce_candy(room)
+    await broadcast(room, "game_started", {"item_count": room.item_count})
+    await _announce_item(room)
     return {"status": "started"}
 
 
 @router.post("/{code}/next")
-async def next_candy(code: str, x_player_id: str = Header(...)) -> dict:
-    """Advance to the next candy, or finish and reveal results after the last one."""
+async def next_item(code: str, x_player_id: str = Header(...)) -> dict:
+    """Advance to the next item, or finish and reveal results after the last one."""
     room = _get_room(code)
     _require_host(room, x_player_id)
     if room.phase != GamePhase.PLAYING:
         raise HTTPException(status_code=400, detail="Game not in progress")
 
-    if room.current_candy < room.candy_count:
-        room.current_candy += 1
-        await _announce_candy(room)
-        return {"status": "next", "current_candy": room.current_candy}
+    if room.current_item < room.item_count:
+        room.current_item += 1
+        await _announce_item(room)
+        return {"status": "next", "current_item": room.current_item}
 
     names = {p.id: p.name for p in room.players}
-    room.results = build_results(room.ratings, names, room.candy_count)
+    room.results = build_results(room.ratings, names, room.item_count)
     room.phase = GamePhase.FINISHED
     await broadcast(room, "game_over", {"results": room.results})
     return {"status": "finished"}
 
 
 @router.post("/{code}/rate")
-async def rate_candy(code: str, req: RateRequest, x_player_id: str = Header(...)) -> dict:
+async def rate_item(code: str, req: RateRequest, x_player_id: str = Header(...)) -> dict:
     room = _get_room(code)
     if room.phase != GamePhase.PLAYING:
         raise HTTPException(status_code=400, detail="Game not in progress")
@@ -90,12 +90,12 @@ async def rate_candy(code: str, req: RateRequest, x_player_id: str = Header(...)
         raise HTTPException(status_code=403, detail="Host cannot rate")
     if x_player_id not in room.ratings:
         raise HTTPException(status_code=404, detail="Player not found")
-    if req.candy != room.current_candy:
-        raise HTTPException(status_code=400, detail="That candy is not being tasted right now")
+    if req.item != room.current_item:
+        raise HTTPException(status_code=400, detail="That item is not being voted on right now")
 
-    room.ratings[x_player_id][req.candy] = req.rating
+    room.ratings[x_player_id][req.item] = req.rating
     await broadcast(room, "rating_cast", {
-        "candy": req.candy,
+        "item": req.item,
         "ratings_in": ratings_in(room),
         "total_players": len(room.players),
     })
