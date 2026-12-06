@@ -1,7 +1,7 @@
 // Centralized localStorage session handling, shared across all games.
 //
 // Each game namespaces its keys with a short prefix ("mm", "fq", "pd", "ww",
-// "ba", "vt") so multiple games can be played from the same browser without
+// "ba", "vt", "aw") so multiple games can be played from the same browser without
 // colliding. Use these helpers instead of touching localStorage directly so
 // the key scheme stays consistent everywhere.
 

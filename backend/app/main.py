@@ -47,6 +47,10 @@ from .vote.config import MAX_PLAYERS as VT_MAX_PLAYERS
 from .vote.game_state import store as vt_store
 from .vote.info import build_game_info as vt_build_game_info
 from .vote.routes import game as vt_game
+from .awards.config import MAX_PLAYERS as AW_MAX_PLAYERS
+from .awards.game_state import store as aw_store
+from .awards.info import build_game_info as aw_build_game_info
+from .awards.routes import game as aw_game
 
 
 @dataclass(frozen=True)
@@ -73,6 +77,7 @@ GAMES: tuple[GameRegistration, ...] = (
     GameRegistration("basta", "/api/ba/games", ba_store, BA_MAX_PLAYERS, ba_build_game_info, ba_game.router),
     GameRegistration("trading-city", "/api/tc/games", tc_store, TC_MAX_PLAYERS, tc_build_game_info, tc_game.router),
     GameRegistration("vote", "/api/vt/games", vt_store, VT_MAX_PLAYERS, vt_build_game_info, vt_game.router),
+    GameRegistration("awards", "/api/aw/games", aw_store, AW_MAX_PLAYERS, aw_build_game_info, aw_game.router),
 )
 
 app = FastAPI(title="Party Games Platform", version="0.2.0")

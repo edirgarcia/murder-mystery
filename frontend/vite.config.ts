@@ -12,6 +12,7 @@ const GAMES = [
   "basta",
   "trading-city",
   "vote",
+  "awards",
 ];
 
 function multiSpaFallback(): Plugin {
