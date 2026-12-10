@@ -34,7 +34,12 @@ def normalize_text(value: str) -> str:
 def answer_starts_with_letter(answer: str, letter: str) -> bool:
     normalized_answer = normalize_text(answer)
     normalized_letter = normalize_text(letter)
-    return bool(normalized_answer) and normalized_answer.startswith(normalized_letter)
+    # An answer that is just the letter itself counts as a non-answer.
+    return (
+        bool(normalized_answer)
+        and normalized_answer.startswith(normalized_letter)
+        and normalized_answer != normalized_letter
+    )
 
 
 def points_for_match_count(count: int) -> int:

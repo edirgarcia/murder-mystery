@@ -462,6 +462,62 @@ async def veto_answer(
     return {"status": "vetoed", "veto_count": veto_count}
 
 
+@router.post("/{code}/unveto")
+async def unveto_answer(
+    code: str,
+    req: VetoRequest,
+    x_player_id: str = Header(...),
+) -> dict:
+    room = store.get_room(code)
+    if not room:
+        raise HTTPException(status_code=404, detail="Game not found")
+    if room.phase != GamePhase.PLAYING:
+        raise HTTPException(status_code=400, detail="Game not in progress")
+    if room.round_phase != "review":
+        raise HTTPException(status_code=400, detail="Not in review phase")
+    if store.is_host(room, x_player_id):
+        raise HTTPException(status_code=403, detail="Host cannot veto answers")
+
+    voter = store.get_player(room, x_player_id)
+    if not voter:
+        raise HTTPException(status_code=404, detail="Player not found")
+    target = store.get_player(room, req.target_player_id)
+    if not target:
+        raise HTTPException(status_code=400, detail="Invalid answer target")
+
+    if room.review_category_index is None:
+        raise HTTPException(status_code=400, detail="No category is being reviewed")
+    category = room.categories[room.review_category_index]
+    if req.category != category:
+        raise HTTPException(status_code=400, detail="That category is not being reviewed")
+
+    room.current_vetoes.get(category, {}).get(target.id, set()).discard(voter.id)
+
+    answer = room.current_answers.get(target.id, {}).get(category, "").strip()
+    normalized_answer = normalize_text(answer)
+    veto_count = _word_veto_counts(room, category).get(normalized_answer, 0)
+    affected_player_ids = [
+        player.id
+        for player in room.players
+        if normalize_text(room.current_answers.get(player.id, {}).get(category, ""))
+        == normalized_answer
+    ]
+
+    await broadcast(
+        room,
+        "veto_update",
+        {
+            "category": category,
+            "target_player_id": target.id,
+            "target_player_name": target.name,
+            "affected_player_ids": affected_player_ids,
+            "veto_count": veto_count,
+        },
+    )
+
+    return {"status": "unvetoed", "veto_count": veto_count}
+
+
 @router.post("/{code}/next")
 async def next_round(
     code: str,

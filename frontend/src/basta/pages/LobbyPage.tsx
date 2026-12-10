@@ -24,7 +24,7 @@ export default function LobbyPage() {
   const { state } = useBasta();
   const { setPlayers, addPlayer, setPhase, setConfig, setError } = useBastaActions();
   const [selectedCategories, setSelectedCategories] = useState(DEFAULT_CATEGORIES);
-  const [roundsToPlay, setRoundsToPlay] = useState(5);
+  const [roundsToPlay, setRoundsToPlay] = useState(6);
   const [roundSeconds, setRoundSeconds] = useState(15);
   const [hostPaced, setHostPaced] = useState(false);
   const [starting, setStarting] = useState(false);
@@ -174,7 +174,7 @@ export default function LobbyPage() {
                   Rounds
                 </h3>
                 <div className="grid grid-cols-3 gap-2">
-                  {[5, 8, 10].map((value) => (
+                  {[4, 6, 8].map((value) => (
                     <button
                       key={value}
                       onClick={() => setRoundsToPlay(value)}
