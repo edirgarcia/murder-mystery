@@ -8,6 +8,7 @@ import {
   saveDraft,
   submitAnswers,
   vetoAnswer,
+  unvetoAnswer,
 } from "../api/http";
 import CountdownBar from "../components/CountdownBar";
 import ReviewCategoryPanel from "../components/ReviewCategoryPanel";
@@ -211,11 +212,27 @@ export default function PlayPage() {
     }
   }
 
-  const canCallBasta = state.categories.every((category) =>
-    normalizeAnswer(answers[category] ?? "").startsWith(
-      normalizeAnswer(state.currentLetter ?? "")
-    )
-  );
+  async function handleUnveto(targetPlayerId: string) {
+    if (!code || !state.playerId || !state.reviewCategory) return;
+    const vetoKey = `${state.reviewCategory.category}:${targetPlayerId}`;
+    setVetoedKeys((current) => {
+      const next = new Set(current);
+      next.delete(vetoKey);
+      return next;
+    });
+    try {
+      await unvetoAnswer(code, state.playerId, state.reviewCategory.category, targetPlayerId);
+    } catch (e: any) {
+      setVetoedKeys((current) => new Set(current).add(vetoKey));
+      setError(e.message);
+    }
+  }
+
+  const canCallBasta = state.categories.every((category) => {
+    const normalized = normalizeAnswer(answers[category] ?? "");
+    const letter = normalizeAnswer(state.currentLetter ?? "");
+    return normalized.startsWith(letter) && normalized !== letter;
+  });
 
   if (state.phase === "finished") {
     navigate(`/result/${code}`, { replace: true });
@@ -249,6 +266,7 @@ export default function PlayPage() {
             currentPlayerId={state.playerId}
             vetoedKeys={vetoedKeys}
             onVeto={handleVeto}
+            onUnveto={handleUnveto}
           />
           {state.error && <p className="text-center text-sm text-rose-200">{state.error}</p>}
         </div>

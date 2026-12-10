@@ -6,21 +6,27 @@
     <title>Party Games</title>
     <style>
       body { background: #f5f0e0; color: #2d2d2d; font-family: Georgia, serif; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; }
-      .container { text-align: center; }
-      h1 { font-size: 2.5rem; color: #3a3a3a; margin-bottom: 2rem; }
-      a { display: block; margin: 1rem auto; padding: 1rem 2rem; max-width: 300px; border-radius: 12px; background: #3a3a3a; color: #f5f3f0; text-decoration: none; font-size: 1.2rem; transition: background 0.2s; }
+      .container { text-align: center; width: 100%; max-width: 1200px; padding: 2rem; box-sizing: border-box; }
+      h1 { font-size: 3.5rem; color: #3a3a3a; margin-bottom: 2.5rem; }
+      .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.5rem; }
+      a { display: flex; align-items: center; justify-content: center; padding: 2.5rem 2rem; border-radius: 20px; background: #3a3a3a; color: #f5f3f0; text-decoration: none; font-size: 2rem; transition: background 0.2s, transform 0.2s; }
+      a:hover { transform: translateY(-2px); }
       a:hover { background: #555; }
     </style>
   </head>
   <body>
     <div class="container">
       <h1>Nyxx Party Games</h1>
+      <div class="grid">
       <a href="/murder-mystery/">Whodunit 🔪</a>
       <a href="/funny-questions/">Callout 😂</a>
       <a href="/werewolf/">Lobo 🐺</a>
       <a href="/prisoners-dilemma/">Double Trust 🤝</a>
       <a href="/basta/">Basta ✏️</a>
       <a href="/trading-city/">Trading City 🏛️</a>
+      <a href="/vote/">Vote 🗳️</a>
+      <!-- Temporarily hidden: <a href="/awards/">Mario Kart Awards 🏁</a> -->
+      </div>
     </div>
   </body>
 </html>

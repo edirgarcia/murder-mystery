@@ -6,6 +6,7 @@ interface Props {
   layout?: "phone" | "dashboard";
   vetoedKeys?: Set<string>;
   onVeto?: (targetPlayerId: string) => void;
+  onUnveto?: (targetPlayerId: string) => void;
 }
 
 export default function ReviewCategoryPanel({
@@ -14,6 +15,7 @@ export default function ReviewCategoryPanel({
   layout = "phone",
   vetoedKeys,
   onVeto,
+  onUnveto,
 }: Props) {
   const isDashboard = layout === "dashboard";
 
@@ -90,11 +92,17 @@ export default function ReviewCategoryPanel({
 
               {onVeto && (
                 <button
-                  onClick={() => onVeto(answer.player_id)}
-                  disabled={isMine || !hasAnswer || alreadyVetoed}
-                  className="w-full rounded-lg bg-rose-300 px-4 py-3 text-sm font-black text-mystery-900 transition hover:bg-rose-200 disabled:bg-mystery-700 disabled:text-mystery-400"
+                  onClick={() =>
+                    alreadyVetoed ? onUnveto?.(answer.player_id) : onVeto(answer.player_id)
+                  }
+                  disabled={isMine || !hasAnswer}
+                  className={`w-full rounded-lg px-4 py-3 text-sm font-black transition disabled:bg-mystery-700 disabled:text-mystery-400 ${
+                    alreadyVetoed
+                      ? "bg-mystery-700 text-rose-200 hover:bg-mystery-600"
+                      : "bg-rose-300 text-mystery-900 hover:bg-rose-200"
+                  }`}
                 >
-                  {alreadyVetoed ? "Vetoed" : "Veto"}
+                  {alreadyVetoed ? "Undo veto" : "Veto"}
                 </button>
               )}
             </div>

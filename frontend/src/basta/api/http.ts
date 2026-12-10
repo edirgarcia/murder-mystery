@@ -69,6 +69,22 @@ export async function vetoAnswer(
   });
 }
 
+export async function unvetoAnswer(
+  code: string,
+  playerId: string,
+  category: string,
+  targetPlayerId: string
+): Promise<void> {
+  await request(`${BASE}/${code}/unveto`, {
+    method: "POST",
+    headers: { "X-Player-Id": playerId },
+    body: JSON.stringify({
+      category,
+      target_player_id: targetPlayerId,
+    }),
+  });
+}
+
 export async function nextRound(code: string, hostId: string): Promise<void> {
   await request(`${BASE}/${code}/next`, {
     method: "POST",

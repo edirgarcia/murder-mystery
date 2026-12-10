@@ -11,6 +11,8 @@ const GAMES = [
   "prisoners-dilemma",
   "basta",
   "trading-city",
+  "vote",
+  "awards",
 ];
 
 function multiSpaFallback(): Plugin {

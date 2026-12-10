@@ -13,6 +13,7 @@ Players join from their phones with a 4-letter room code or QR link. Hosts run t
 | Werewolf | `/werewolf/` | `/api/ww/games` | Social deduction game with hidden roles, night actions, day votes, and live narration. |
 | Prisoner's Dilemma | `/prisoners-dilemma/` | `/api/pd/games` | Team trust/betrayal strategy game with hidden spies and round-by-round accusations. |
 | Trading City | `/trading-city/` | `/api/tc/games` | Economic strategy: specialised cities, hidden surplus lots, open ascending auctions, projects and a player-shaped global market. |
+| Mario Kart Awards | `/awards/` | `/api/aw/games` | Anonymous award voting: players pick their number (1-15), vote for someone else in each category, host reveals winners. |
 
 ## Quick Start
 
