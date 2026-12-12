@@ -19,6 +19,13 @@ export async function startGame(code: string, hostId: string, itemCount: number)
   });
 }
 
+export async function openVoting(code: string, hostId: string): Promise<void> {
+  await request(`${BASE}/${code}/open`, {
+    method: "POST",
+    headers: { "X-Player-Id": hostId },
+  });
+}
+
 export async function nextItem(code: string, hostId: string): Promise<void> {
   await request(`${BASE}/${code}/next`, {
     method: "POST",

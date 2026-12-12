@@ -22,6 +22,7 @@ def build_game_info(room: VTRoom) -> dict:
         "item_count": room.item_count,
         "item_options": list(ITEM_COUNT_OPTIONS),
         "current_item": room.current_item,
+        "voting_open": room.voting_open,
         "ratings_in": ratings_in(room),
         "results": room.results,
     }

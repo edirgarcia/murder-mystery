@@ -55,20 +55,25 @@ def test_full_flow() -> None:
     code, host, (ann, bob, cy) = _create(client)
     h = lambda pid: {"X-Player-Id": pid}
 
-    # only 10/15/20 allowed
-    assert client.post(f"{BASE}/{code}/start", json={"item_count": 12}, headers=h(host)).status_code == 422
-    assert client.post(f"{BASE}/{code}/start", json={"item_count": 10}, headers=h(ann)).status_code == 403
-    assert client.post(f"{BASE}/{code}/start", json={"item_count": 10}, headers=h(host)).status_code == 200
+    # only 5 allowed
+    assert client.post(f"{BASE}/{code}/start", json={"item_count": 10}, headers=h(host)).status_code == 422
+    assert client.post(f"{BASE}/{code}/start", json={"item_count": 5}, headers=h(ann)).status_code == 403
+    assert client.post(f"{BASE}/{code}/start", json={"item_count": 5}, headers=h(host)).status_code == 200
 
     info = client.get(f"{BASE}/{code}").json()
-    assert info["item_count"] == 10 and info["current_item"] == 1
+    assert info["item_count"] == 5 and info["current_item"] == 1
 
     # can only rate the current item; ratings are 1-10; host cannot rate
     assert client.post(f"{BASE}/{code}/rate", json={"item": 2, "rating": 5}, headers=h(ann)).status_code == 400
     assert client.post(f"{BASE}/{code}/rate", json={"item": 1, "rating": 11}, headers=h(ann)).status_code == 422
     assert client.post(f"{BASE}/{code}/rate", json={"item": 1, "rating": 5}, headers=h(host)).status_code == 403
 
-    for item in range(1, 11):
+    # voting is closed while the host presents the item
+    assert client.post(f"{BASE}/{code}/rate", json={"item": 1, "rating": 5}, headers=h(ann)).status_code == 400
+    assert client.post(f"{BASE}/{code}/open", headers=h(ann)).status_code == 403
+
+    for item in range(1, 6):
+        assert client.post(f"{BASE}/{code}/open", headers=h(host)).status_code == 200
         for pid, score in ((ann, 8), (bob, 7), (cy, 2)):
             assert client.post(f"{BASE}/{code}/rate", json={"item": item, "rating": score}, headers=h(pid)).status_code == 200
         assert client.get(f"{BASE}/{code}").json()["ratings_in"] == 3
@@ -77,7 +82,7 @@ def test_full_flow() -> None:
     info = client.get(f"{BASE}/{code}").json()
     assert info["phase"] == "finished"
     res = info["results"]
-    assert len(res["averages"]) == 10 and res["averages"][0]["average"] == round(17 / 3, 2)
+    assert len(res["averages"]) == 5 and res["averages"][0]["average"] == round(17 / 3, 2)
     assert res["matches"][ann]["player_name"] == "Bob"
     assert res["moods"]["positive"]["player_names"] == ["Ann"]
     assert res["moods"]["negative"]["player_names"] == ["Cy"]

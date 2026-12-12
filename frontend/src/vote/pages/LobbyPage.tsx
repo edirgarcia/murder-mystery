@@ -7,7 +7,7 @@ import { useWebSocket } from "@shared/hooks/useWebSocket";
 import type { WSEvent } from "@shared/types/game";
 import PlayerList from "@shared/components/PlayerList";
 
-const ITEM_OPTIONS = [10, 15, 20];
+const ITEM_OPTIONS = [5];
 const MIN_PLAYERS = 2;
 
 export default function LobbyPage() {
@@ -15,7 +15,7 @@ export default function LobbyPage() {
   const navigate = useNavigate();
   const { state } = useVT();
   const { addPlayer, syncGameInfo, setError } = useCTActions();
-  const [itemCount, setItemCount] = useState(15);
+  const [itemCount, setItemCount] = useState(5);
   const [starting, setStarting] = useState(false);
 
   useRestoreSession(code);
@@ -76,7 +76,7 @@ export default function LobbyPage() {
               <h1 className="mt-2 text-6xl font-bold tracking-[0.35em] text-white">{code}</h1>
               <p className="mt-3 max-w-xl text-mystery-200">
                 Scan the QR code or enter the room code. Once everyone is in, the host steps
-                through the items from the main screen.
+                through the sakes from the main screen.
               </p>
             </div>
             {state.isHost && (
@@ -109,7 +109,7 @@ export default function LobbyPage() {
           {state.isHost && (
             <div className="space-y-6">
               <div className="rounded-[28px] border border-white/10 bg-mystery-800/80 p-6 shadow-xl">
-                <h3 className="text-lg font-semibold text-white">How many items?</h3>
+                <h3 className="text-lg font-semibold text-white">How many sakes?</h3>
                 <div className="mt-4 flex gap-2">
                   {ITEM_OPTIONS.map((value) => (
                     <button

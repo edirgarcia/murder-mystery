@@ -49,6 +49,7 @@ export interface VTGameInfo {
   item_count: number;
   item_options: number[];
   current_item: number;
+  voting_open: boolean;
   ratings_in: number;
   results: VTResults | null;
 }

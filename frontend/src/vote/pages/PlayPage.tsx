@@ -4,6 +4,7 @@ import { buildWsUrl, getGameInfo, getMyRatings, rateItem } from "../api/http";
 import { useVT, useCTActions, useRestoreSession } from "../context/GameContext";
 import { useWebSocket } from "@shared/hooks/useWebSocket";
 import type { WSEvent } from "@shared/types/game";
+import { sakeFor } from "../sakes";
 import { MAX_RATING, MIN_RATING, type VTResults } from "../types/game";
 
 const SCORES = Array.from({ length: MAX_RATING - MIN_RATING + 1 }, (_, i) => MIN_RATING + i);
@@ -12,7 +13,7 @@ export default function PlayPage() {
   const { code } = useParams<{ code: string }>();
   const navigate = useNavigate();
   const { state } = useVT();
-  const { itemChanged, setMyRating, setMyRatings, setResults, syncGameInfo, setError, clearError } =
+  const { itemChanged, votingOpened, setMyRating, setMyRatings, setResults, syncGameInfo, setError, clearError } =
     useCTActions();
   const [submitting, setSubmitting] = useState(false);
 
@@ -47,8 +48,12 @@ export default function PlayPage() {
           itemChanged(
             event.data.current_item as number,
             event.data.item_count as number,
-            event.data.ratings_in as number
+            event.data.ratings_in as number,
+            event.data.voting_open as boolean
           );
+          break;
+        case "voting_open":
+          votingOpened();
           break;
         case "game_over":
           setResults(event.data.results as VTResults);
@@ -56,7 +61,7 @@ export default function PlayPage() {
           break;
       }
     },
-    [itemChanged, clearError, code, navigate, setResults]
+    [itemChanged, votingOpened, clearError, code, navigate, setResults]
   );
 
   const wsUrl = code && state.playerId ? buildWsUrl(code, state.playerId) : null;
@@ -78,21 +83,43 @@ export default function PlayPage() {
   }
 
   const current = state.myRatings[state.currentItem];
+  const sake = sakeFor(state.currentItem);
 
   return (
     <div className="flex min-h-screen flex-col px-4 py-6">
       <div className="mx-auto flex w-full max-w-md flex-1 flex-col space-y-6">
         <header className="text-center">
           <p className="text-sm uppercase tracking-[0.3em] text-mystery-300">
-            Item {state.currentItem} of {state.itemCount}
+            Sake {state.currentItem} of {state.itemCount}
           </p>
-          <h1 className="mt-2 text-5xl font-bold text-white">item{state.currentItem || "…"}</h1>
+          <h1 className="mt-2 text-4xl font-bold text-white">
+            {sake ? sake.name : `Sake ${state.currentItem || "…"}`}
+          </h1>
+          {sake?.native && <p className="mt-1 text-xl text-pink-200">{sake.native}</p>}
+          {sake && (
+            <p className="mt-2 text-sm text-mystery-300">
+              {sake.maker} · {sake.region}
+            </p>
+          )}
           <p className="mt-2 text-mystery-200">
-            {current ? `You rated it ${current}. Tap to change.` : "How was it?"}
+            {!state.votingOpen
+              ? "The host is presenting this sake…"
+              : current
+                ? `You rated it ${current}. Tap to change.`
+                : "How was it?"}
           </p>
         </header>
 
-        <div className="grid grid-cols-5 gap-3">
+        {!state.votingOpen && sake && (
+          <ul className="space-y-2 rounded-2xl bg-mystery-800/80 p-4 text-sm text-mystery-100">
+            <li className="text-amber-200">{sake.style}</li>
+            {sake.facts.map((fact) => (
+              <li key={fact}>• {fact}</li>
+            ))}
+          </ul>
+        )}
+
+        <div className={`grid grid-cols-5 gap-3 ${state.votingOpen ? "" : "hidden"}`}>
           {SCORES.map((score) => (
             <button
               key={score}
@@ -108,13 +135,17 @@ export default function PlayPage() {
             </button>
           ))}
         </div>
-        <div className="flex justify-between px-1 text-xs text-mystery-300">
+        <div className={`flex justify-between px-1 text-xs text-mystery-300 ${state.votingOpen ? "" : "hidden"}`}>
           <span>1 = lowest</span>
           <span>10 = best</span>
         </div>
 
         <p className="text-center text-sm text-mystery-300">
-          {current ? "Locked in. Waiting for the host to move on…" : "Waiting for your rating…"}
+          {!state.votingOpen
+            ? "Voting opens when the host is ready."
+            : current
+              ? "Locked in. Waiting for the host to move on…"
+              : "Waiting for your rating…"}
         </p>
 
         {state.error && <p className="text-center text-sm text-red-300">{state.error}</p>}
