@@ -1,3 +1,4 @@
+import { sakeFor } from "../sakes";
 import { useEffect } from "react";
 import { useParams } from "react-router-dom";
 import { getGameInfo } from "../api/http";
@@ -47,7 +48,7 @@ export default function ResultPage() {
               <>
                 <h2 className="mt-2 text-4xl font-bold text-white">{myMatch.player_name}</h2>
                 <p className="mt-2 text-mystery-200">
-                  {myMatch.similarity}% match across {myMatch.shared} items
+                  {myMatch.similarity}% match across {myMatch.shared} sakes
                 </p>
               </>
             ) : (
@@ -84,11 +85,11 @@ export default function ResultPage() {
         )}
 
         <section className="rounded-[28px] border border-white/10 bg-mystery-800/80 p-6 shadow-xl">
-          <h2 className="mb-4 text-2xl font-semibold text-white">Average rating per item</h2>
+          <h2 className="mb-4 text-2xl font-semibold text-white">Average rating per sake</h2>
           <ul className="space-y-2">
             {results.averages.map((a) => (
               <li key={a.item} className="flex items-center gap-3">
-                <span className="w-20 shrink-0 text-sm text-mystery-200">item{a.item}</span>
+                <span className="w-44 shrink-0 truncate text-sm text-mystery-200">{sakeFor(a.item)?.name ?? `Sake ${a.item}`}</span>
                 <div className="h-6 flex-1 overflow-hidden rounded-full bg-mystery-700">
                   {a.average !== null && (
                     <div

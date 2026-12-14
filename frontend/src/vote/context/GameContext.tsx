@@ -20,6 +20,7 @@ interface VTState {
   players: VTPlayerInfo[];
   itemCount: number;
   currentItem: number;
+  votingOpen: boolean;
   ratingsIn: number;
   myRatings: Record<number, number>;
   results: VTResults | null;
@@ -32,7 +33,8 @@ type VTAction =
   | { type: "SET_PLAYERS"; players: VTPlayerInfo[] }
   | { type: "ADD_PLAYER"; player: VTPlayerInfo }
   | { type: "SYNC_GAME_INFO"; info: VTGameInfo }
-  | { type: "ITEM_CHANGED"; currentItem: number; itemCount: number; ratingsIn: number }
+  | { type: "ITEM_CHANGED"; currentItem: number; itemCount: number; ratingsIn: number; votingOpen: boolean }
+  | { type: "VOTING_OPEN" }
   | { type: "SET_RATINGS_IN"; ratingsIn: number }
   | { type: "SET_MY_RATING"; item: number; rating: number }
   | { type: "SET_MY_RATINGS"; ratings: Record<number, number> }
@@ -47,8 +49,9 @@ const initialState: VTState = {
   isHost: false,
   phase: null,
   players: [],
-  itemCount: 15,
+  itemCount: 5,
   currentItem: 0,
+  votingOpen: false,
   ratingsIn: 0,
   myRatings: {},
   results: null,
@@ -80,6 +83,7 @@ function reducer(state: VTState, action: VTAction): VTState {
         players: action.info.players,
         itemCount: action.info.item_count,
         currentItem: action.info.current_item,
+        votingOpen: action.info.voting_open,
         ratingsIn: action.info.ratings_in,
         results: action.info.results,
       };
@@ -90,7 +94,10 @@ function reducer(state: VTState, action: VTAction): VTState {
         currentItem: action.currentItem,
         itemCount: action.itemCount,
         ratingsIn: action.ratingsIn,
+        votingOpen: action.votingOpen,
       };
+    case "VOTING_OPEN":
+      return { ...state, votingOpen: true };
     case "SET_RATINGS_IN":
       return { ...state, ratingsIn: action.ratingsIn };
     case "SET_MY_RATING":
@@ -138,8 +145,9 @@ export function useCTActions() {
       setPlayers: (players: VTPlayerInfo[]) => dispatch({ type: "SET_PLAYERS", players }),
       addPlayer: (player: VTPlayerInfo) => dispatch({ type: "ADD_PLAYER", player }),
       syncGameInfo: (info: VTGameInfo) => dispatch({ type: "SYNC_GAME_INFO", info }),
-      itemChanged: (currentItem: number, itemCount: number, ratingsIn: number) =>
-        dispatch({ type: "ITEM_CHANGED", currentItem, itemCount, ratingsIn }),
+      itemChanged: (currentItem: number, itemCount: number, ratingsIn: number, votingOpen: boolean) =>
+        dispatch({ type: "ITEM_CHANGED", currentItem, itemCount, ratingsIn, votingOpen }),
+      votingOpened: () => dispatch({ type: "VOTING_OPEN" }),
       setRatingsIn: (ratingsIn: number) => dispatch({ type: "SET_RATINGS_IN", ratingsIn }),
       setMyRating: (item: number, rating: number) =>
         dispatch({ type: "SET_MY_RATING", item, rating }),

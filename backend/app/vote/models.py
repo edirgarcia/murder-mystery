@@ -10,7 +10,7 @@ from .config import MAX_RATING, MIN_RATING
 
 
 class StartVTRequest(BaseModel):
-    item_count: Literal[10, 15, 20] = 15
+    item_count: Literal[5] = 5
 
 
 class RateRequest(BaseModel):

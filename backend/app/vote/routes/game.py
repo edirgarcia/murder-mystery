@@ -31,6 +31,7 @@ async def _announce_item(room: VTRoom) -> None:
     await broadcast(room, "item_changed", {
         "current_item": room.current_item,
         "item_count": room.item_count,
+        "voting_open": room.voting_open,
         "ratings_in": ratings_in(room),
         "total_players": len(room.players),
     })
@@ -52,6 +53,7 @@ async def start_game(
 
     room.item_count = req.item_count
     room.current_item = 1
+    room.voting_open = False
     room.ratings = {p.id: {} for p in room.players}
     room.results = None
     room.phase = GamePhase.PLAYING
@@ -59,6 +61,18 @@ async def start_game(
     await broadcast(room, "game_started", {"item_count": room.item_count})
     await _announce_item(room)
     return {"status": "started"}
+
+
+@router.post("/{code}/open")
+async def open_voting(code: str, x_player_id: str = Header(...)) -> dict:
+    """End the presentation of the current item and let players rate it."""
+    room = _get_room(code)
+    _require_host(room, x_player_id)
+    if room.phase != GamePhase.PLAYING:
+        raise HTTPException(status_code=400, detail="Game not in progress")
+    room.voting_open = True
+    await broadcast(room, "voting_open", {"current_item": room.current_item})
+    return {"status": "open"}
 
 
 @router.post("/{code}/next")
@@ -71,6 +85,7 @@ async def next_item(code: str, x_player_id: str = Header(...)) -> dict:
 
     if room.current_item < room.item_count:
         room.current_item += 1
+        room.voting_open = False
         await _announce_item(room)
         return {"status": "next", "current_item": room.current_item}
 
@@ -90,6 +105,8 @@ async def rate_item(code: str, req: RateRequest, x_player_id: str = Header(...))
         raise HTTPException(status_code=403, detail="Host cannot rate")
     if x_player_id not in room.ratings:
         raise HTTPException(status_code=404, detail="Player not found")
+    if not room.voting_open:
+        raise HTTPException(status_code=400, detail="Voting has not opened yet")
     if req.item != room.current_item:
         raise HTTPException(status_code=400, detail="That item is not being voted on right now")
 

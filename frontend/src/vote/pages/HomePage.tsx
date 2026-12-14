@@ -61,12 +61,12 @@ export default function HomePage() {
               Vote 🗳️
             </h1>
             <p className="max-w-xl text-lg leading-8 text-mystery-200">
-              Everyone joins on their phone and rates each item from 1 to 10 as the host steps
-              through them. At the end: the average score for every item and your closest
+              Everyone joins on their phone and rates each sake from 1 to 10 as the host steps
+              through them. At the end: the average score for every sake and your closest
               match.
             </p>
             <div className="flex flex-wrap gap-3 text-sm text-mystery-200">
-              <span className="rounded-full border border-pink-400/30 bg-pink-500/10 px-4 py-2">10, 15 or 20 items</span>
+              <span className="rounded-full border border-pink-400/30 bg-pink-500/10 px-4 py-2">5 sakes</span>
               <span className="rounded-full border border-amber-300/30 bg-amber-300/10 px-4 py-2">Rate 1–10</span>
               <span className="rounded-full border border-emerald-300/30 bg-emerald-300/10 px-4 py-2">Find your match</span>
             </div>
