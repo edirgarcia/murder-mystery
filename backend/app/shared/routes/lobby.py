@@ -44,7 +44,16 @@ def create_lobby_router(
         room = store.get_room(code)
         if not room:
             raise HTTPException(status_code=404, detail="Game not found")
+        # Once the game has started, joining with the name of an existing
+        # player reconnects them (same player id) instead of being rejected.
+        # This covers a lost session: new tab, cleared storage, another device.
         if room.phase != GamePhase.LOBBY:
+            existing = next(
+                (p for p in room.players if p.name.lower() == req.player_name.lower()),
+                None,
+            )
+            if existing:
+                return JoinGameResponse(player_id=existing.id)
             raise HTTPException(status_code=400, detail="Game already started")
         if len(room.players) >= max_players:
             raise HTTPException(status_code=400, detail="Game is full")

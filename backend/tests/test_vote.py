@@ -87,3 +87,23 @@ def test_full_flow() -> None:
     assert res["moods"]["positive"]["player_names"] == ["Ann"]
     assert res["moods"]["negative"]["player_names"] == ["Cy"]
     assert client.get(f"{BASE}/{code}/me", headers=h(ann)).json()["ratings"]["1"] == 8
+
+
+def test_rejoin_in_progress_game_by_name() -> None:
+    client = TestClient(app)
+    code, host, (ann, bob, cy) = _create(client)
+    join = lambda name: client.post(f"{BASE}/{code}/join", json={"player_name": name})
+
+    # In the lobby, a duplicate name is still rejected.
+    assert join("ann").status_code == 400
+
+    assert client.post(f"{BASE}/{code}/start", json={"item_count": 5}, headers={"X-Player-Id": host}).status_code == 200
+
+    # After the game starts, the same name (any case) gets the same player id back.
+    res = join("ann")
+    assert res.status_code == 200 and res.json()["player_id"] == ann
+    assert join("Bob").json()["player_id"] == bob
+
+    # A brand-new name still cannot join mid-game; the host name is not claimable.
+    assert join("Zed").status_code == 400
+    assert join("Host").status_code == 400
