@@ -51,6 +51,7 @@ from .awards.config import MAX_PLAYERS as AW_MAX_PLAYERS
 from .awards.game_state import store as aw_store
 from .awards.info import build_game_info as aw_build_game_info
 from .awards.routes import game as aw_game
+from .embroidery import routes as em_routes
 
 
 @dataclass(frozen=True)
@@ -80,13 +81,29 @@ GAMES: tuple[GameRegistration, ...] = (
     GameRegistration("awards", "/api/aw/games", aw_store, AW_MAX_PLAYERS, aw_build_game_info, aw_game.router),
 )
 
+@dataclass(frozen=True)
+class ToolRegistration:
+    """A single-user app (no lobby/WebSocket) served alongside the games."""
+
+    slug: str
+    router: APIRouter
+
+    @property
+    def html_file(self) -> str:
+        return f"{self.slug}.html"
+
+
+TOOLS: tuple[ToolRegistration, ...] = (
+    ToolRegistration("embroidery", em_routes.router),
+)
+
 app = FastAPI(title="Party Games Platform", version="0.2.0")
 
 # In production, the frontend sends requests like /murder-mystery/api/mm/games/...
 # (Vite dev proxy strips the game prefix; this middleware does the same in prod.)
 # Must be a raw ASGI middleware so it applies to both HTTP and WebSocket connections.
 _GAME_PREFIX_RE = re.compile(
-    r"^/(" + "|".join(re.escape(g.slug) for g in GAMES) + r")(/api/.*)"
+    r"^/(" + "|".join(re.escape(g.slug) for g in (*GAMES, *TOOLS)) + r")(/api/.*)"
 )
 
 
@@ -120,6 +137,9 @@ for _g in GAMES:
     app.include_router(_g.game_router)
     app.include_router(create_ws_router(_g.store, _g.api_prefix))
 
+for _t in TOOLS:
+    app.include_router(_t.router)
+
 
 @app.get("/api/health")
 async def health() -> dict:
@@ -131,7 +151,7 @@ STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 
 if STATIC_DIR.is_dir():
     # SPA fallback: serve each game's HTML for its client-side routes
-    _SPA_GAMES = {g.slug: g.html_file for g in GAMES}
+    _SPA_GAMES = {g.slug: g.html_file for g in (*GAMES, *TOOLS)}
 
     @app.get("/")
     async def root_index():

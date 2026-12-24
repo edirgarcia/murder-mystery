@@ -13,6 +13,7 @@ const GAMES = [
   "trading-city",
   "vote",
   "awards",
+  "embroidery",
 ];
 
 function multiSpaFallback(): Plugin {

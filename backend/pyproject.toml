@@ -8,6 +8,12 @@ dependencies = [
     "ortools>=9.9",
     "pydantic>=2.0",
     "websockets>=14.0",
+    "pyembroidery>=1.5.1",
+    "python-multipart>=0.0.37",
+    "pillow>=13.0.0",
+    "numpy>=2.4.3",
+    "scipy>=1.17.1",
+    "scikit-image>=0.26.0",
 ]
 
 [dependency-groups]
