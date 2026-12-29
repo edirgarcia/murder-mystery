@@ -6,6 +6,7 @@ import asyncio
 from dataclasses import dataclass, field
 
 from ..shared.game_state import BaseGameRoom, GameStore
+from .config import POINTS_TO_WIN
 from .questions import Question
 
 
@@ -23,11 +24,8 @@ class FQRoom(BaseGameRoom):
     current_votes: dict[str, str] = field(default_factory=dict)
     # Signals
     vote_complete: asyncio.Event | None = None
-    game_task: asyncio.Task | None = None
-    # Narration
-    narration_ack: asyncio.Event | None = None
     # Config
-    points_to_win: int = 20
+    points_to_win: int = POINTS_TO_WIN
     host_paced: bool = False
     voting_ends_at: str | None = None
     winner: str | None = None
@@ -35,10 +33,4 @@ class FQRoom(BaseGameRoom):
     next_round: asyncio.Event | None = None
 
 
-class FQStore(GameStore[FQRoom]):
-    def __init__(self) -> None:
-        super().__init__(FQRoom)
-
-
-# Singleton
-store = FQStore()
+store: GameStore[FQRoom] = GameStore(FQRoom)

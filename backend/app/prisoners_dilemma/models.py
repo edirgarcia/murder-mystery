@@ -6,7 +6,6 @@ from enum import Enum
 
 from pydantic import BaseModel, Field, model_validator
 
-from ..shared.models import GamePhase, PlayerInfo
 
 
 class TeamColor(str, Enum):
@@ -17,11 +16,6 @@ class TeamColor(str, Enum):
 class Decision(str, Enum):
     TRUST = "trust"
     BETRAY = "betray"
-
-
-class PDPlayerInfo(PlayerInfo):
-    team: TeamColor | None = None
-    spy_exposed: bool = False
 
 
 class StartPDRequest(BaseModel):
@@ -47,22 +41,6 @@ class AccusationRequest(BaseModel):
         return self
 
 
-class PDGameInfo(BaseModel):
-    code: str
-    phase: GamePhase
-    players: list[PDPlayerInfo]
-    min_players: int
-    max_players: int
-    host_name: str
-    current_round: int = 0
-    total_rounds: int = 10
-    round_phase: str | None = None
-    voting_ends_at: str | None = None
-    accusation_ends_at: str | None = None
-    team_scores: dict[TeamColor, int] = Field(default_factory=dict)
-    winner: str | None = None
-
-
 class PDPrivateState(BaseModel):
     player_id: str
     player_name: str
@@ -70,4 +48,3 @@ class PDPrivateState(BaseModel):
     is_spy: bool
     spy_active: bool
     sabotage_charges: int
-

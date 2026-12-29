@@ -2,13 +2,13 @@ import { sakeFor } from "../sakes";
 import { useEffect } from "react";
 import { useParams } from "react-router-dom";
 import { getGameInfo } from "../api/http";
-import { useVT, useCTActions, useRestoreSession } from "../context/GameContext";
+import { useVT, useVTActions, useRestoreSession } from "../context/GameContext";
 import { MAX_RATING } from "../types/game";
 
 export default function ResultPage() {
   const { code } = useParams<{ code: string }>();
   const { state } = useVT();
-  const { syncGameInfo } = useCTActions();
+  const { syncGameInfo } = useVTActions();
 
   useRestoreSession(code);
 

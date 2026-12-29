@@ -541,7 +541,7 @@ def test_existing_games_still_mounted() -> None:
 @pytest.mark.asyncio
 async def test_game_loop_runs_to_completion_with_fast_timers() -> None:
     from app.shared.models import GamePhase
-    from app.trading_city.routes.game import _run_game
+    from app.trading_city.routes import _run_game
 
     fast = dataclasses.replace(
         DEFAULT_CONFIG,
@@ -696,7 +696,7 @@ async def test_busy_room_cannot_starve_ai_bidders() -> None:
     import asyncio
 
     from app.shared.models import GamePhase
-    from app.trading_city.routes.game import _run_auctions
+    from app.trading_city.routes import _run_auctions
 
     cfg = dataclasses.replace(
         DEFAULT_CONFIG, auction_seconds=5, ai_bid_delay_seconds=0.1, lot_result_display_seconds=0
@@ -809,7 +809,7 @@ async def test_summary_screen_advances_once_everyone_continues() -> None:
 
     from app.shared.game_state import Player
     from app.shared.models import GamePhase
-    from app.trading_city.routes.game import _summary
+    from app.trading_city.routes import _summary
 
     room = store.create_room()
     room.players = [Player(id="p0", name="A"), Player(id="p1", name="B")]
@@ -859,8 +859,9 @@ def test_cleanup_preview_reflects_next_round_effects() -> None:
 
 
 async def _run_fast_game_capturing_sounds(monkeypatch, skip_after: str | None = None) -> list[str]:
+    from app.shared import narration
     from app.shared.models import GamePhase
-    from app.trading_city.routes import game as routes
+    from app.trading_city import routes
 
     sounds: list[str] = []
     room = store.create_room()
@@ -875,6 +876,7 @@ async def _run_fast_game_capturing_sounds(monkeypatch, skip_after: str | None = 
         return None
 
     monkeypatch.setattr(routes, "broadcast", fake_broadcast)
+    monkeypatch.setattr(narration, "broadcast", fake_broadcast)
     monkeypatch.setattr(routes.asyncio, "sleep", no_sleep)
     fast = dataclasses.replace(
         DEFAULT_CONFIG,
@@ -900,7 +902,7 @@ async def _run_fast_game_capturing_sounds(monkeypatch, skip_after: str | None = 
 
 @pytest.mark.asyncio
 async def test_narration_intro_then_each_phase_explained_once(monkeypatch) -> None:
-    from app.trading_city.routes.game import INTRO, TUTORIAL
+    from app.trading_city.routes import INTRO, TUTORIAL
 
     sounds = await _run_fast_game_capturing_sounds(monkeypatch)
     assert sounds[: len(INTRO)] == [s for _, s in INTRO]
@@ -920,7 +922,7 @@ async def test_skipping_intro_skips_tutorial_but_not_milestones(monkeypatch) -> 
 def test_every_narration_file_exists() -> None:
     from pathlib import Path
 
-    from app.trading_city.routes.game import FINAL_ROUND, GAME_OVER, INTRO, TUTORIAL
+    from app.trading_city.routes import FINAL_ROUND, GAME_OVER, INTRO, TUTORIAL
 
     audio = Path(__file__).resolve().parents[2] / "frontend" / "public" / "trading-city" / "audio"
     lines = INTRO + [FINAL_ROUND, GAME_OVER] + [line for ls in TUTORIAL.values() for line in ls]

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from ..shared.info import base_game_info
 from .config import MAX_PLAYERS, MIN_PLAYERS
 from .game_state import PDRoom
 
@@ -20,12 +21,8 @@ def build_game_info(room: PDRoom) -> dict:
         )
 
     return {
-        "code": room.code,
-        "phase": room.phase.value,
+        **base_game_info(room, MIN_PLAYERS, MAX_PLAYERS),
         "players": players,
-        "min_players": MIN_PLAYERS,
-        "max_players": MAX_PLAYERS,
-        "host_name": room.host_name,
         "current_round": room.current_round,
         "total_rounds": room.total_rounds,
         "round_phase": room.round_phase,

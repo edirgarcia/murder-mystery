@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 
 from app.basta.config import DEFAULT_CATEGORIES
 from app.basta.game_state import store as basta_store
-from app.basta.routes.game import _flush_missing_drafts, _vetoed_answers
+from app.basta.rounds import flush_missing_drafts, vetoed_answers
 from app.basta.scoring import score_round
 from app.main import app
 from app.shared.models import GamePhase
@@ -249,7 +249,7 @@ class TestBastaAPI:
             player_ids[1]: {"Animal": "Marmota", "Color": "Marron"}
         }
 
-        _flush_missing_drafts(room)
+        flush_missing_drafts(room)
 
         assert room.current_answers[player_ids[0]] == {
             "Animal": "Mono",
@@ -317,13 +317,13 @@ class TestBastaAPI:
         }
         room.current_vetoes = {"Animal": {player_ids[0]: {player_ids[1]}}}
 
-        assert _vetoed_answers(room) == {}
+        assert vetoed_answers(room) == {}
 
         room.current_vetoes = {
             "Animal": {player_ids[0]: {player_ids[1], player_ids[2]}}
         }
 
-        assert _vetoed_answers(room) == {"Animal": {player_ids[0]}}
+        assert vetoed_answers(room) == {"Animal": {player_ids[0]}}
 
     def test_vetoed_word_invalidates_every_matching_answer(self, client):
         code, _, player_ids = self._create_game(client, n=4)
@@ -343,7 +343,7 @@ class TestBastaAPI:
             }
         }
 
-        vetoed = _vetoed_answers(room)
+        vetoed = vetoed_answers(room)
         assert vetoed == {"Animal": {player_ids[0], player_ids[1]}}
 
         result = score_round(

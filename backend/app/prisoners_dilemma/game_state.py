@@ -6,6 +6,7 @@ import asyncio
 from dataclasses import dataclass, field
 
 from ..shared.game_state import BaseGameRoom, GameStore
+from .config import ACCUSATION_SECONDS, TOTAL_ROUNDS, VOTE_SECONDS
 from .models import TeamColor
 
 
@@ -30,7 +31,7 @@ class PDRoom(BaseGameRoom):
         }
     )
     current_round: int = 0
-    total_rounds: int = 10
+    total_rounds: int = TOTAL_ROUNDS
     round_phase: str | None = None
     current_votes: dict[str, str] = field(default_factory=dict)
     sabotage_requests: dict[str, bool] = field(default_factory=dict)
@@ -40,15 +41,8 @@ class PDRoom(BaseGameRoom):
     winner: str | None = None
     vote_complete: asyncio.Event | None = None
     accusation_complete: asyncio.Event | None = None
-    narration_ack: asyncio.Event | None = None
-    game_task: asyncio.Task | None = None
-    voting_seconds: int = 45
-    accusation_seconds: int = 20
+    voting_seconds: int = VOTE_SECONDS
+    accusation_seconds: int = ACCUSATION_SECONDS
 
 
-class PDStore(GameStore[PDRoom]):
-    def __init__(self) -> None:
-        super().__init__(PDRoom)
-
-
-store = PDStore()
+store: GameStore[PDRoom] = GameStore(PDRoom)

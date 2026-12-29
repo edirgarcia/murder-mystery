@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+SLUG = "prisoners-dilemma"
+API_PREFIX = "/api/pd/games"
+
 MIN_PLAYERS = 4
 MAX_PLAYERS = 16
 TOTAL_ROUNDS = 10

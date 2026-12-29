@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { buildWsUrl, getGameInfo, getMyRatings, rateItem } from "../api/http";
-import { useVT, useCTActions, useRestoreSession } from "../context/GameContext";
+import { useVT, useVTActions, useRestoreSession } from "../context/GameContext";
 import { useWebSocket } from "@shared/hooks/useWebSocket";
 import type { WSEvent } from "@shared/types/game";
 import { sakeFor } from "../sakes";
@@ -14,7 +14,7 @@ export default function PlayPage() {
   const navigate = useNavigate();
   const { state } = useVT();
   const { itemChanged, votingOpened, setMyRating, setMyRatings, setResults, syncGameInfo, setError, clearError } =
-    useCTActions();
+    useVTActions();
   const [submitting, setSubmitting] = useState(false);
 
   useRestoreSession(code);

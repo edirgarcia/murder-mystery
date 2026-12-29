@@ -6,7 +6,7 @@ import {
   type ReactNode,
   type Dispatch,
 } from "react";
-import { useSessionRestore } from "@shared/hooks/useRestoreSession";
+import { useSessionRestore } from "@shared/hooks/useSessionRestore";
 import type { GamePhase, PlayerInfo } from "@shared/types/game";
 import type { PlayerCard, LeaderboardEntry } from "../types/game";
 

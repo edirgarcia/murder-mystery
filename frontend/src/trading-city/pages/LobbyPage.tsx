@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
-import { useSessionRestore } from "@shared/hooks/useRestoreSession";
+import { useSessionRestore } from "@shared/hooks/useSessionRestore";
 import { useWebSocket } from "@shared/hooks/useWebSocket";
 import PlayerList from "@shared/components/PlayerList";
 import type { WSEvent } from "@shared/types/game";

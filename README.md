@@ -13,13 +13,17 @@ Players join from their phones with a 4-letter room code or QR link. Hosts run t
 | Werewolf | `/werewolf/` | `/api/ww/games` | Social deduction game with hidden roles, night actions, day votes, and live narration. |
 | Prisoner's Dilemma | `/prisoners-dilemma/` | `/api/pd/games` | Team trust/betrayal strategy game with hidden spies and round-by-round accusations. |
 | Trading City | `/trading-city/` | `/api/tc/games` | Economic strategy: specialised cities, hidden surplus lots, open ascending auctions, projects and a player-shaped global market. |
-| Mario Kart Awards | `/awards/` | `/api/aw/games` | Anonymous award voting: players pick their number (1-15), vote for someone else in each category, host reveals winners. |
+| Basta | `/basta/` | `/api/ba/games` | Word race: one answer per category for the round's letter, with peer vetoes. |
+| Vote | `/vote/` | `/api/vt/games` | Host-driven rating of a series of items (used for the sake tasting). Hidden from the main menu. |
+| Mario Kart Awards | `/awards/` | `/api/aw/games` | Anonymous award voting: players pick their number (1-15), vote for someone else in each category, host reveals winners. Hidden from the main menu. |
+
+Stitch Studio (`/embroidery/`, `/api/em`) is a single-user embroidery tool served by the same app; it has no lobby.
 
 ## Quick Start
 
 Prerequisites:
 
-- Python 3.11+
+- Python 3.12+
 - Node.js 20+
 - [uv](https://docs.astral.sh/uv/)
 - npm
@@ -44,11 +48,7 @@ cd ..
 Local URLs:
 
 - Main menu: `http://localhost:5173/`
-- Murder Mystery: `http://localhost:5173/murder-mystery/`
-- Funny Questions: `http://localhost:5173/funny-questions/`
-- Werewolf: `http://localhost:5173/werewolf/`
-- Prisoner's Dilemma: `http://localhost:5173/prisoners-dilemma/`
-- Trading City: `http://localhost:5173/trading-city/`
+- Each game: `http://localhost:5173/<slug>/` (for example `/murder-mystery/`, `/basta/`)
 - Backend API docs: `http://localhost:8000/docs`
 
 ## Running Services Manually
@@ -95,7 +95,7 @@ npm run build
 The backend is a single FastAPI app:
 
 - Shared lobby routes create rooms, join players, return game info, and manage common WebSocket connections.
-- Each game owns its own state model, routes, scoring/game loop, and response models.
+- Each game is one package that owns its state model, routes, rules and game loop, and exports a single `GAME` registration that `main.py` mounts.
 - State is in memory. There is no database, so rooms are ephemeral and do not survive process restarts.
 - In production, FastAPI also serves the Vite build output and handles SPA fallbacks for each game path.
 
@@ -111,45 +111,44 @@ The frontend is a multi-entry Vite app:
 ```text
 backend/
   app/
-    main.py                # FastAPI app, routers, production static serving
-    shared/                # Shared lobby, WebSocket, room, and config code
-    murder_mystery/        # Murder Mystery game state, routes, and models
-    funny_questions/       # Funny Questions prompts, scoring, routes, and models
-    werewolf/              # Werewolf roles, game logic, routes, and models
-    prisoners_dilemma/     # Prisoner's Dilemma game logic, routes, and models
-    puzzle/                # Logic puzzle generation engine for Murder Mystery
+    main.py                # FastAPI app: the GAMES/TOOLS lists, static serving
+    shared/                # Lobby + WebSocket routers, room store and guards,
+                           #   narration/timing helpers, game registry
+    <game>/                # One package per game:
+      config.py            #   slug, API prefix, player limits, timers
+      game_state.py        #   room dataclass + store
+      info.py              #   lobby info response
+      routes.py            #   endpoints and the async game loop
+      scoring.py | game_logic.py | engine.py   # rules, kept out of routes
+    murder_mystery/puzzle/ # Logic puzzle generation engine
+    embroidery/            # Stitch Studio (a tool, not a game)
+  scripts/                 # Puzzle pre-generation
+  tools/                   # Trading City simulator and browser scripts
   tests/
 
 frontend/
-  index.html               # Main menu
-  murder-mystery.html      # Murder Mystery entry point
-  funny-questions.html     # Funny Questions entry point
-  werewolf.html            # Werewolf entry point
-  prisoners-dilemma.html   # Prisoner's Dilemma entry point
+  index.html               # Main menu (hand-written links)
+  <slug>.html              # One HTML shell per game
+  vite.config.ts           # GAMES slug list: build inputs, dev proxy, SPA fallback
   src/
-    shared/                # Shared API, context, hooks, components, and types
-    murder-mystery/
-    funny-questions/
-    werewolf/
-    prisoners-dilemma/
+    shared/                # API client, WebSocket + session hooks, components, types
+    <slug>/                # One folder per game: main.tsx, App.tsx, api/, context/,
+                           #   pages/, components/, types/, theme.css
 
 docs/
+  adding-a-game.md         # Checklist for adding a game
   architecture.md          # Murder Mystery puzzle engine notes
   audio.md                 # Audio/narration notes
   deployment.md            # Azure Container Apps deployment runbook
 ```
 
+To add a game, follow [docs/adding-a-game.md](docs/adding-a-game.md).
+
 ## Deployment
 
 Production runs as a single Docker container on Azure Container Apps. The container builds the frontend, installs the backend, and serves both from FastAPI.
 
-Current production routes:
-
-- `https://www.nyxxgames.com/`
-- `https://www.nyxxgames.com/murder-mystery/`
-- `https://www.nyxxgames.com/funny-questions/`
-- `https://www.nyxxgames.com/werewolf/`
-- `https://www.nyxxgames.com/prisoners-dilemma/`
+The site is served at `https://www.nyxxgames.com/`, with each game under `/<slug>/`.
 
 See [docs/deployment.md](docs/deployment.md) for the full build, push, and Azure Container Apps update flow.
 

@@ -5,25 +5,31 @@
 
 ## Architecture: Multi-Game Platform
 
-This project is the first of multiple games that will share a base URL (e.g., `example.com/murder-mystery`, `example.com/trivia`). Each game has its own `base` path configured in `vite.config.ts`.
+One FastAPI app and one Vite build serve several games under a shared base URL
+(`/murder-mystery`, `/basta`, ...) plus single-user tools (`/embroidery`).
+To add a game, follow `docs/adding-a-game.md`.
 
-**When a second game is added**, extract the following shared infrastructure into reusable packages (monorepo with `packages/` + `apps/`):
+### Backend (`backend/app/`)
+- `main.py` lists every game (`GAMES`) and tool (`TOOLS`) and mounts them.
+- `shared/` is the platform: `GameStore` and `BaseGameRoom` (`game_state.py`), the
+  lobby and WebSocket router factories (`routes/`), `GameRegistration` (`registry.py`),
+  narration and timing helpers (`narration.py`), `base_game_info` (`info.py`).
+- Each game is one package: `config.py`, `models.py`, `game_state.py`, `info.py`,
+  `routes.py`, a rules module, and `__init__.py` exporting `GAME`.
 
-### Backend (shared Python package)
-- `GameStore` — room creation, join, player management, room lookup (`app/game_state.py`)
-- Lobby routes — create, join, get info (`app/routes/lobby.py`)
-- WebSocket broadcast + reconnection (`app/routes/ws.py`)
-- Base models — `GamePhase`, `PlayerInfo`, room model (`app/models.py`)
-- Phase state machine — lobby → playing → finished
+### Frontend (`frontend/src/`)
+- `shared/` holds `createGameApi`, `useWebSocket`, `useSessionRestore`, session
+  storage helpers, `mountApp`, and shared components. Import it as `@shared/...`.
+- Each game is one folder named after its slug, with its own `main.tsx` entry point,
+  plus `frontend/<slug>.html` and an entry in `GAMES` in `frontend/vite.config.ts`.
 
-### Frontend (shared npm packages)
-- `useWebSocket` hook (`src/hooks/useWebSocket.ts`)
-- `GameContext` pattern — room state, player identity, session persistence (`src/context/GameContext.tsx`)
-- `HomePage` flow — create/join with code or QR scan (`src/pages/HomePage.tsx`)
-- `LobbyPage` / `PlayerList` — waiting room with live player list
-- Host dashboard shell — player list + controls + start button
+### Conventions
+- Keep game rules out of `routes.py`: routes validate, mutate the room, and broadcast.
+- In routes, use `store.require_room / require_host / require_player` rather than
+  hand-written lookups, and `shared.narration.wait_event` for "wait or time out".
+- Put something in `shared/` only when a second game needs it.
 
-### What stays game-specific
-- Game logic (e.g., puzzle engine, question system)
-- Game-specific pages (card view, guess page, results)
-- Game-specific WebSocket event handlers
+### Checks
+- Backend: `cd backend && uv run pytest tests/ -q` (about three minutes) and
+  `uvx ruff check app --select F`.
+- Frontend: `cd frontend && npm run build` (typecheck + build; there are no frontend tests).

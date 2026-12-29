@@ -6,7 +6,6 @@ from enum import Enum
 
 from pydantic import BaseModel, Field
 
-from ..shared.models import GamePhase, PlayerInfo
 
 
 class Difficulty(str, Enum):
@@ -25,23 +24,6 @@ class StartGameRequest(BaseModel):
 
 class GuessRequest(BaseModel):
     suspect_name: str
-
-
-class GameInfo(BaseModel):
-    code: str
-    phase: GamePhase
-    players: list[PlayerInfo]
-    min_players: int
-    max_players: int
-    character_names: list[str] = []
-    murder_weapon: str | None = None
-    difficulty: str | None = None
-    host_name: str = ""
-    current_round: int = 0
-    round_durations: list[int] = []
-    round_started_at: str | None = None
-    started_at: str | None = None
-    guesses_count: int = 0
 
 
 class ClueInfo(BaseModel):

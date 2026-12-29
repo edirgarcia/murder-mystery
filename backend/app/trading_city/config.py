@@ -6,6 +6,9 @@ without touching the rules engine. Structural rules live in ``engine.py``.
 
 from __future__ import annotations
 
+SLUG = "trading-city"
+API_PREFIX = "/api/tc/games"
+
 from dataclasses import dataclass, field
 from enum import Enum
 

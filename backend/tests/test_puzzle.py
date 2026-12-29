@@ -2,15 +2,15 @@
 
 import pytest
 
-from app.puzzle.schema import (
+from app.murder_mystery.puzzle.schema import (
     get_schema,
     get_active_categories,
     WEAPON_CATEGORY,
     NAME_CATEGORY,
 )
-from app.puzzle.generator import generate_solution
-from app.puzzle.solver import is_unique, get_unique_solution, count_solutions_bounded
-from app.puzzle.clues import (
+from app.murder_mystery.puzzle.generator import generate_solution
+from app.murder_mystery.puzzle.solver import is_unique, get_unique_solution, count_solutions_bounded
+from app.murder_mystery.puzzle.clues import (
     DirectEquality,
     Negation,
     PositionClue,
@@ -18,9 +18,9 @@ from app.puzzle.clues import (
     Ordering,
     generate_candidates,
 )
-from app.puzzle.murder import generate_murder_clues
-from app.puzzle.solver import set_schema_override as _set_schema_override
-from app.puzzle.value_mapping import ValueMapping
+from app.murder_mystery.puzzle.murder import generate_murder_clues
+from app.murder_mystery.puzzle.solver import set_schema_override as _set_schema_override
+from app.murder_mystery.puzzle.value_mapping import ValueMapping
 
 import random
 

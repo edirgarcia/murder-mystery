@@ -29,7 +29,6 @@ class BastaRoom(BaseGameRoom):
     round_timer_started: asyncio.Event | None = None
     review_advance: asyncio.Event | None = None
     next_round: asyncio.Event | None = None
-    game_task: asyncio.Task | None = None
     round_ends_at: str | None = None
     last_round_result: dict | None = None
     winner: str | None = None
@@ -39,10 +38,4 @@ class BastaRoom(BaseGameRoom):
     host_paced: bool = False
 
 
-class BastaStore(GameStore[BastaRoom]):
-    def __init__(self) -> None:
-        super().__init__(BastaRoom)
-
-
-# Singleton
-store = BastaStore()
+store: GameStore[BastaRoom] = GameStore(BastaRoom)

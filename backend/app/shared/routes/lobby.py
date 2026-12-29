@@ -6,14 +6,13 @@ from typing import Callable
 
 from fastapi import APIRouter, HTTPException
 
-from ..game_state import BaseGameRoom, GameStore, Player
+from ..game_state import BaseGameRoom, GameStore
 from ..models import (
     CreateGameRequest,
     CreateGameResponse,
     GamePhase,
     JoinGameRequest,
     JoinGameResponse,
-    PlayerInfo,
 )
 
 
@@ -41,9 +40,7 @@ def create_lobby_router(
 
     @router.post("/{code}/join", response_model=JoinGameResponse)
     async def join_game(code: str, req: JoinGameRequest) -> JoinGameResponse:
-        room = store.get_room(code)
-        if not room:
-            raise HTTPException(status_code=404, detail="Game not found")
+        room = store.require_room(code)
         # Once the game has started, joining with the name of an existing
         # player reconnects them (same player id) instead of being rejected.
         # This covers a lost session: new tab, cleared storage, another device.
@@ -68,9 +65,6 @@ def create_lobby_router(
 
     @router.get("/{code}")
     async def get_game(code: str) -> dict:
-        room = store.get_room(code)
-        if not room:
-            raise HTTPException(status_code=404, detail="Game not found")
-        return game_info_builder(room)
+        return game_info_builder(store.require_room(code))
 
     return router

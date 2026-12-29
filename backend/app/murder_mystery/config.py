@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+SLUG = "murder-mystery"
+API_PREFIX = "/api/mm/games"
+
 MIN_PLAYERS = 4
 MAX_PLAYERS = 12
 
