@@ -60,9 +60,3 @@ export interface BastaGameInfo {
   host_paced: boolean;
   last_round_result: RoundResult | null;
 }
-
-export interface PlayerScoreEntry {
-  player_id: string;
-  player_name: string;
-  score: number;
-}

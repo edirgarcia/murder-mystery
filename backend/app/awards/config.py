@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+SLUG = "awards"
+API_PREFIX = "/api/aw/games"
+
 MIN_PLAYERS = 2
 MAX_PLAYERS = 15
 

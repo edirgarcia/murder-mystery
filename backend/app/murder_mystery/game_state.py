@@ -7,8 +7,8 @@ from dataclasses import dataclass, field
 from datetime import datetime
 
 from ..shared.game_state import BaseGameRoom, GameStore, Player
-from ..puzzle.distributor import PlayerCard
-from ..puzzle.generator import Solution
+from .puzzle.distributor import PlayerCard
+from .puzzle.generator import Solution
 
 
 @dataclass
@@ -38,26 +38,18 @@ class MurderRoom(BaseGameRoom):
     clue_round_assignments: list[list[int]] | None = None
     # Player guesses: {player_id: GuessRecord}
     guesses: dict[str, GuessRecord] = field(default_factory=dict)
-    # Narration
-    narration_ack: asyncio.Event | None = None
     intro_task: asyncio.Task | None = None
 
 
-class MurderStore(GameStore[MurderRoom]):
-    def __init__(self) -> None:
-        super().__init__(MurderRoom)
+    def background_tasks(self) -> list[asyncio.Task | None]:
+        return [self.timer_task, self.intro_task]
 
-    def get_player_card(self, room: MurderRoom, player_id: str) -> PlayerCard | None:
-        if not room.cards:
-            return None
-        player = self.get_player(room, player_id)
-        if not player:
-            return None
-        for card in room.cards:
+    def card_for(self, player: Player) -> PlayerCard | None:
+        """The character card dealt to this player (cards are keyed by name)."""
+        for card in self.cards or []:
             if card.character_name == player.name:
                 return card
         return None
 
 
-# Singleton
-store = MurderStore()
+store: GameStore[MurderRoom] = GameStore(MurderRoom)

@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+SLUG = "basta"
+API_PREFIX = "/api/ba/games"
+
 MIN_PLAYERS = 2
 MAX_PLAYERS = 20
 ROUND_SECONDS = 15

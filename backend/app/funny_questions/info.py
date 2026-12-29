@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from .config import MAX_PLAYERS
+from ..shared.info import base_game_info
+from .config import MAX_PLAYERS, MIN_PLAYERS
 from .game_state import FQRoom
 
 
@@ -32,12 +33,7 @@ def build_game_info(room: FQRoom) -> dict:
                 break
 
     return {
-        "code": room.code,
-        "phase": room.phase.value,
-        "players": [{"id": p.id, "name": p.name} for p in room.players],
-        "min_players": 3,
-        "max_players": MAX_PLAYERS,
-        "host_name": room.host_name,
+        **base_game_info(room, MIN_PLAYERS, MAX_PLAYERS),
         "scores": name_scores,
         "current_round": room.current_round,
         "round_phase": room.round_phase,

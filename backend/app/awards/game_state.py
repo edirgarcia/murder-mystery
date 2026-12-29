@@ -21,9 +21,4 @@ class AWRoom(BaseGameRoom):
     revealed: int = 0
 
 
-class AWStore(GameStore[AWRoom]):
-    def __init__(self) -> None:
-        super().__init__(AWRoom)
-
-
-store = AWStore()
+store: GameStore[AWRoom] = GameStore(AWRoom)

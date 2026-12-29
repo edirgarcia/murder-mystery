@@ -28,10 +28,7 @@ async def _teardown_room(store: GameStore, room: BaseGameRoom) -> None:
     logger.info("Host did not return to room %s; tearing down", room.code)
 
     # Cancel any running game/timer tasks so they don't outlive the room.
-    for attr in ("game_task", "timer_task"):
-        task = getattr(room, attr, None)
-        if task is not None and not task.done():
-            task.cancel()
+    room.cancel_background_tasks()
 
     await broadcast(room, "host_left", {})
     for ws in list(room.connections.values()):
@@ -89,18 +86,15 @@ def create_ws_router(store: GameStore, prefix: str) -> APIRouter:
                 if msg.get("type") == "ping":
                     await websocket.send_text(json.dumps({"event": "pong"}))
                 elif msg.get("type") == "narration_ack":
-                    ack = getattr(room, "narration_ack", None)
-                    if ack is not None:
-                        ack.set()
+                    if room.narration_ack is not None:
+                        room.narration_ack.set()
                 elif msg.get("type") == "skip_intro":
-                    skip = getattr(room, "skip_intro", None)
-                    if skip is not None:
-                        skip.set()
+                    if room.skip_intro is not None:
+                        room.skip_intro.set()
                     # Unblock the line currently being awaited so the
                     # intro loop can see the skip flag and stop.
-                    ack = getattr(room, "narration_ack", None)
-                    if ack is not None:
-                        ack.set()
+                    if room.narration_ack is not None:
+                        room.narration_ack.set()
         except WebSocketDisconnect:
             logger.info("%s disconnected from room %s", client_name, code)
         finally:
@@ -143,11 +137,24 @@ async def broadcast(
             await ws.send_text(message)
             sent += 1
         except Exception as e:
-            print(f"[WS] broadcast {event} FAILED for {pid}: {e}")
+            logger.warning("broadcast %s failed for %s: %s", event, pid, e)
             failed.append((pid, ws))
-    if event not in ("pong",):
-        print(f"[WS] broadcast '{event}' → sent={sent}, failed={len(failed)}, total_conns={len(targets)}")
+    logger.debug(
+        "broadcast %s: sent=%d failed=%d conns=%d", event, sent, len(failed), len(targets)
+    )
     for pid, ws in failed:
         # Only remove if this is still the active connection
         if room.connections.get(pid) is ws:
             room.connections.pop(pid, None)
+
+
+async def send_to(room: BaseGameRoom, client_id: str, event: str, data: dict) -> None:
+    """Send an event to one connected client (silently skipped if offline)."""
+    ws = room.connections.get(client_id)
+    if ws is None:
+        return
+    try:
+        await ws.send_text(json.dumps({"event": event, "data": data}))
+    except Exception:
+        if room.connections.get(client_id) is ws:
+            room.connections.pop(client_id, None)

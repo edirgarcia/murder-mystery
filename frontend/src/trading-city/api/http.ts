@@ -1,4 +1,4 @@
-import { createLobbyApi, request } from "@shared/api/http";
+import { createGameApi } from "@shared/api/http";
 import type {
   AIProjectPriority,
   AIStrategyKind,
@@ -10,12 +10,12 @@ import type {
 
 const BASE = "/trading-city/api/tc/games";
 
-const lobby = createLobbyApi(BASE);
-export const createGame = lobby.createGame;
-export const joinGame = lobby.joinGame;
+const api = createGameApi(BASE);
+export const createGame = api.createGame;
+export const joinGame = api.joinGame;
 
 export function getGameInfo(code: string): Promise<TCGameInfo> {
-  return lobby.getGameInfo<TCGameInfo>(code);
+  return api.getGameInfo<TCGameInfo>(code);
 }
 
 export interface StartOptions {
@@ -27,13 +27,7 @@ export interface StartOptions {
   ai_project_priority: AIProjectPriority;
 }
 
-function post<T = unknown>(code: string, path: string, playerId: string, body?: unknown): Promise<T> {
-  return request<T>(`${BASE}/${code}/${path}`, {
-    method: "POST",
-    headers: { "X-Player-Id": playerId },
-    body: JSON.stringify(body ?? {}),
-  });
-}
+const post = api.post;
 
 export const startGame = (code: string, hostId: string, options: StartOptions) =>
   post(code, "start", hostId, options);
@@ -42,7 +36,7 @@ export function getState(
   code: string,
   playerId: string
 ): Promise<{ public: PublicState; private: PrivateState | null }> {
-  return request(`${BASE}/${code}/state`, { headers: { "X-Player-Id": playerId } });
+  return api.get(code, "state", playerId);
 }
 
 export const claimCity = (code: string, playerId: string, slot: number) =>
@@ -66,7 +60,4 @@ export const markReady = (code: string, playerId: string) => post(code, "ready",
 export const discard = (code: string, playerId: string, contents: Bundle) =>
   post(code, "discard", playerId, { contents });
 
-export function buildWsUrl(code: string, playerId: string): string {
-  const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-  return `${protocol}//${window.location.host}${BASE}/${code}/ws?player_id=${playerId}`;
-}
+export const buildWsUrl = api.wsUrl;

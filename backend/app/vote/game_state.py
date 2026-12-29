@@ -20,9 +20,4 @@ class VTRoom(BaseGameRoom):
     results: dict | None = None
 
 
-class VTStore(GameStore[VTRoom]):
-    def __init__(self) -> None:
-        super().__init__(VTRoom)
-
-
-store = VTStore()
+store: GameStore[VTRoom] = GameStore(VTRoom)

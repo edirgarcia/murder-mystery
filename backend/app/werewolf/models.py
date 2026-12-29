@@ -6,7 +6,6 @@ from enum import Enum
 
 from pydantic import BaseModel, Field
 
-from ..shared.models import GamePhase, PlayerInfo
 
 
 class Role(str, Enum):
@@ -55,23 +54,3 @@ class WolfPreselectRequest(BaseModel):
 
 class DayVoteRequest(BaseModel):
     target: str  # player_id or "skip"
-
-
-class WWPlayerInfo(PlayerInfo):
-    alive: bool = True
-    role: Role | None = None
-
-
-class WWGameInfo(BaseModel):
-    code: str
-    phase: GamePhase
-    players: list[WWPlayerInfo]
-    min_players: int
-    max_players: int
-    host_name: str
-    night_number: int = 0
-    day_number: int = 0
-    night_sub_phase: str | None = None
-    day_sub_phase: str | None = None
-    alive_count: int = 0
-    winner: str | None = None

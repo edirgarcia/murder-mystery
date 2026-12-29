@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import type { GamePhase } from "@shared/types/game";
-import { useSessionRestore } from "@shared/hooks/useRestoreSession";
+import { useSessionRestore } from "@shared/hooks/useSessionRestore";
 import type { VTGameInfo, VTPlayerInfo, VTResults } from "../types/game";
 
 interface VTState {
@@ -131,11 +131,11 @@ export function useVT() {
 
 export function useRestoreSession(code: string | undefined) {
   const { state } = useVT();
-  const { setGame } = useCTActions();
+  const { setGame } = useVTActions();
   useSessionRestore("vt", code, state.playerId, setGame);
 }
 
-export function useCTActions() {
+export function useVTActions() {
   const { dispatch } = useVT();
   return useMemo(
     () => ({

@@ -28,11 +28,6 @@ class JoinGameRequest(BaseModel):
 # --- Responses ---
 
 
-class PlayerInfo(BaseModel):
-    id: str
-    name: str
-
-
 class CreateGameResponse(BaseModel):
     code: str
     host_id: str
@@ -40,11 +35,3 @@ class CreateGameResponse(BaseModel):
 
 class JoinGameResponse(BaseModel):
     player_id: str
-
-
-# --- WebSocket events ---
-
-
-class WSEvent(BaseModel):
-    event: str
-    data: dict = Field(default_factory=dict)

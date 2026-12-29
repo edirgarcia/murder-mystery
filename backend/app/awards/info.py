@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from ..shared.info import base_game_info
 from .config import CATEGORIES, MAX_PLAYERS, MIN_PLAYERS
 from .game_state import AWRoom, player_number
 
@@ -12,12 +13,8 @@ def build_game_info(room: AWRoom) -> dict:
         key=lambda p: p["number"],
     )
     return {
-        "code": room.code,
-        "phase": room.phase.value,
+        **base_game_info(room, MIN_PLAYERS, MAX_PLAYERS),
         "players": players,
-        "min_players": MIN_PLAYERS,
-        "max_players": MAX_PLAYERS,
-        "host_name": room.host_name,
         "categories": [
             {"id": i, "label": l, "emoji": e, "description": d} for i, l, e, d in CATEGORIES
         ],

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
 import { buildWsUrl, getGameInfo, startGame } from "../api/http";
-import { useVT, useCTActions, useRestoreSession } from "../context/GameContext";
+import { useVT, useVTActions, useRestoreSession } from "../context/GameContext";
 import { useWebSocket } from "@shared/hooks/useWebSocket";
 import type { WSEvent } from "@shared/types/game";
 import PlayerList from "@shared/components/PlayerList";
@@ -14,7 +14,7 @@ export default function LobbyPage() {
   const { code } = useParams<{ code: string }>();
   const navigate = useNavigate();
   const { state } = useVT();
-  const { addPlayer, syncGameInfo, setError } = useCTActions();
+  const { addPlayer, syncGameInfo, setError } = useVTActions();
   const [itemCount, setItemCount] = useState(5);
   const [starting, setStarting] = useState(false);
 

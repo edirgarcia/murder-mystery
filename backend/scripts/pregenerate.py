@@ -2,7 +2,7 @@
 """Pre-generate puzzles for every (player_count, difficulty) configuration.
 
 Generates 3 puzzles per configuration and saves them as JSON to
-backend/data/puzzles/{n}p_{difficulty}_{i}.json
+backend/app/murder_mystery/data/puzzles/{n}p_{difficulty}_{i}.json
 
 Usage:
     cd backend && uv run python scripts/pregenerate.py
@@ -20,14 +20,14 @@ from pathlib import Path
 # Add parent dir so we can import app modules
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from app.puzzle.pipeline import Puzzle, generate_puzzle
+from app.murder_mystery.puzzle.pipeline import Puzzle, generate_puzzle
 
 DIFFICULTIES = ["easy", "medium", "hard", "harder", "hardest"]
 MIN_PLAYERS = 4
 MAX_PLAYERS = 12
 PUZZLES_PER_CONFIG = 3
 
-OUTPUT_DIR = Path(__file__).resolve().parent.parent / "data" / "puzzles"
+OUTPUT_DIR = Path(__file__).resolve().parent.parent / "app" / "murder_mystery" / "data" / "puzzles"
 
 
 def main() -> None:

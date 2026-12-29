@@ -2,7 +2,7 @@
 
 ## pregenerate.py
 
-Pre-generates puzzles for every `(player_count, difficulty)` configuration and saves them as JSON files to `backend/data/puzzles/`.
+Pre-generates puzzles for every `(player_count, difficulty)` configuration and saves them as JSON files to `backend/app/murder_mystery/data/puzzles/`, where the game server loads them from.
 
 ### What it does
 
@@ -23,5 +23,5 @@ uv run python scripts/pregenerate.py
 ### Caveats
 
 - **Slow for large/hard configs.** Higher player counts (10–12) with harder/hardest difficulty can take minutes per puzzle. The full run may take over an hour.
-- **Placeholder names only.** The generated puzzles use generic names. Loading logic to substitute real player names into the solution, clues, and cards is not yet implemented.
-- **No integration with the game server.** The server does not yet load pre-generated puzzles from disk. This is generation-only for now.
+- **Placeholder names.** The generated puzzles use generic names; the server swaps in the real player names when it loads one (`murder_mystery/puzzle/relabel.py`).
+- **Existing files are kept.** To regenerate a configuration, delete its JSON files first.

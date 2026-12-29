@@ -7,7 +7,7 @@ import {
   type ReactNode,
 } from "react";
 import type { GamePhase, PlayerInfo } from "@shared/types/game";
-import { useSessionRestore } from "@shared/hooks/useRestoreSession";
+import { useSessionRestore } from "@shared/hooks/useSessionRestore";
 import type { ReviewCategory, RoundResult } from "../types/game";
 
 interface BastaState {

@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { useNavigate } from "react-router-dom";
-import { useSessionRestore } from "@shared/hooks/useRestoreSession";
+import { useSessionRestore } from "@shared/hooks/useSessionRestore";
 import { useWebSocket } from "@shared/hooks/useWebSocket";
 import { buildWsUrl, getGameInfo, getState } from "../api/http";
 import type { GamePhase, PlayerInfo, PrivateState, PublicState, WSEvent } from "../types/game";

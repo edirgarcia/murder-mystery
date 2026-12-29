@@ -1,14 +1,14 @@
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { createGame, getGameInfo, joinGame } from "../api/http";
-import { useCTActions } from "../context/GameContext";
+import { useVTActions } from "../context/GameContext";
 import { saveSession } from "@shared/session";
 import HostLeftBanner from "@shared/components/HostLeftBanner";
 
 export default function HomePage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { setGame, setPlayers } = useCTActions();
+  const { setGame, setPlayers } = useVTActions();
   const [name, setName] = useState("");
   const [joinCode, setJoinCode] = useState(searchParams.get("join")?.toUpperCase() ?? "");
   const [error, setError] = useState("");

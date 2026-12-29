@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from ..shared.info import base_game_info
 from .config import MAX_PLAYERS, MIN_PLAYERS
 from .game_state import WerewolfRoom
 
@@ -24,12 +25,8 @@ def build_game_info(room: WerewolfRoom) -> dict:
     )
 
     return {
-        "code": room.code,
-        "phase": room.phase.value,
+        **base_game_info(room, MIN_PLAYERS, MAX_PLAYERS),
         "players": players,
-        "min_players": MIN_PLAYERS,
-        "max_players": MAX_PLAYERS,
-        "host_name": room.host_name,
         "night_number": room.night_number,
         "day_number": room.day_number,
         "night_sub_phase": room.night_sub_phase.value if room.night_sub_phase else None,

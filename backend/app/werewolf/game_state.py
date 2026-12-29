@@ -6,6 +6,7 @@ import asyncio
 from dataclasses import dataclass, field
 
 from ..shared.game_state import BaseGameRoom, GameStore
+from .config import DISCUSSION_SECONDS
 from .models import Role, NightSubPhase, DaySubPhase, WinCondition
 
 
@@ -50,7 +51,7 @@ class WerewolfRoom(BaseGameRoom):
 
     # Game outcome
     winner: WinCondition | None = None
-    discussion_seconds: int = 90
+    discussion_seconds: int = DISCUSSION_SECONDS
     phase_ends_at: str | None = None
     last_deaths: list[str] = field(default_factory=list)
     last_death_causes: dict[str, str] = field(default_factory=dict)
@@ -59,14 +60,6 @@ class WerewolfRoom(BaseGameRoom):
     night_action_complete: asyncio.Event | None = None
     day_vote_complete: asyncio.Event | None = None
     hunter_action_complete: asyncio.Event | None = None
-    narration_ack: asyncio.Event | None = None
-    game_task: asyncio.Task | None = None
 
 
-class WWStore(GameStore[WerewolfRoom]):
-    def __init__(self) -> None:
-        super().__init__(WerewolfRoom)
-
-
-# Singleton
-store = WWStore()
+store: GameStore[WerewolfRoom] = GameStore(WerewolfRoom)

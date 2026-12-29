@@ -2,19 +2,10 @@
 
 from __future__ import annotations
 
+from ..shared.info import base_game_info
 from .config import MAX_PLAYERS, MIN_PLAYERS, REVIEW_SECONDS, VETOES_REQUIRED
 from .game_state import BastaRoom
-from .scoring import normalize_text
-
-
-def _word_veto_counts(room: BastaRoom, category: str) -> dict[str, int]:
-    word_voters: dict[str, set[str]] = {}
-    for target_pid, voter_ids in room.current_vetoes.get(category, {}).items():
-        answer = room.current_answers.get(target_pid, {}).get(category, "")
-        normalized_answer = normalize_text(answer)
-        if normalized_answer:
-            word_voters.setdefault(normalized_answer, set()).update(voter_ids)
-    return {word: len(voters) for word, voters in word_voters.items()}
+from .rounds import review_answers
 
 
 def build_game_info(room: BastaRoom) -> dict:
@@ -31,33 +22,10 @@ def build_game_info(room: BastaRoom) -> dict:
     if room.review_category_index is not None:
         current_review_index = room.review_category_index
         current_review_category = room.categories[room.review_category_index]
-        veto_counts = _word_veto_counts(room, current_review_category)
-        current_review_answers = [
-            {
-                "player_id": p.id,
-                "player_name": p.name,
-                "answer": room.current_answers.get(p.id, {}).get(
-                    current_review_category, ""
-                ),
-                "veto_count": veto_counts.get(
-                    normalize_text(
-                        room.current_answers.get(p.id, {}).get(
-                            current_review_category, ""
-                        )
-                    ),
-                    0,
-                ),
-            }
-            for p in room.players
-        ]
+        current_review_answers = review_answers(room, current_review_category)
 
     return {
-        "code": room.code,
-        "phase": room.phase.value,
-        "players": [{"id": p.id, "name": p.name} for p in room.players],
-        "min_players": MIN_PLAYERS,
-        "max_players": MAX_PLAYERS,
-        "host_name": room.host_name,
+        **base_game_info(room, MIN_PLAYERS, MAX_PLAYERS),
         "scores": name_scores,
         "current_round": room.current_round,
         "round_phase": room.round_phase,

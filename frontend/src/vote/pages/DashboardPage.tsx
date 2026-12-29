@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { buildWsUrl, getGameInfo, nextItem, openVoting } from "../api/http";
 import { sakeFor } from "../sakes";
-import { useVT, useCTActions, useRestoreSession } from "../context/GameContext";
+import { useVT, useVTActions, useRestoreSession } from "../context/GameContext";
 import { useWebSocket } from "@shared/hooks/useWebSocket";
 import type { WSEvent } from "@shared/types/game";
 import type { VTResults } from "../types/game";
@@ -11,7 +11,7 @@ export default function DashboardPage() {
   const { code } = useParams<{ code: string }>();
   const navigate = useNavigate();
   const { state } = useVT();
-  const { addPlayer, itemChanged, votingOpened, setRatingsIn, setResults, syncGameInfo, setError } = useCTActions();
+  const { addPlayer, itemChanged, votingOpened, setRatingsIn, setResults, syncGameInfo, setError } = useVTActions();
   const [advancing, setAdvancing] = useState(false);
 
   useRestoreSession(code);

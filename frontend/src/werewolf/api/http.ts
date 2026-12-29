@@ -1,14 +1,14 @@
-import { createLobbyApi, request } from "@shared/api/http";
+import { createGameApi } from "@shared/api/http";
 import type { WWGameInfo, WWPrivateState } from "../types/game";
 
 const BASE = "/werewolf/api/ww/games";
 
-const lobby = createLobbyApi(BASE);
-export const createGame = lobby.createGame;
-export const joinGame = lobby.joinGame;
+const api = createGameApi(BASE);
+export const createGame = api.createGame;
+export const joinGame = api.joinGame;
 
 export async function getGameInfo(code: string): Promise<WWGameInfo> {
-  return lobby.getGameInfo<WWGameInfo>(code);
+  return api.getGameInfo<WWGameInfo>(code);
 }
 
 export async function startGame(
@@ -16,11 +16,7 @@ export async function startGame(
   hostId: string,
   discussionSeconds: number
 ): Promise<void> {
-  await request(`${BASE}/${code}/start`, {
-    method: "POST",
-    headers: { "X-Player-Id": hostId },
-    body: JSON.stringify({ discussion_seconds: discussionSeconds }),
-  });
+  await api.post(code, "start", hostId, { discussion_seconds: discussionSeconds });
 }
 
 export async function submitNightAction(
@@ -28,11 +24,7 @@ export async function submitNightAction(
   playerId: string,
   payload: { action: string; target?: string; target2?: string }
 ): Promise<void> {
-  await request(`${BASE}/${code}/night-action`, {
-    method: "POST",
-    headers: { "X-Player-Id": playerId },
-    body: JSON.stringify(payload),
-  });
+  await api.post(code, "night-action", playerId, payload);
 }
 
 export async function sendWolfPreselection(
@@ -40,11 +32,7 @@ export async function sendWolfPreselection(
   playerId: string,
   target: string
 ): Promise<void> {
-  await request(`${BASE}/${code}/wolf-preselect`, {
-    method: "POST",
-    headers: { "X-Player-Id": playerId },
-    body: JSON.stringify({ target }),
-  });
+  await api.post(code, "wolf-preselect", playerId, { target });
 }
 
 export async function submitVote(
@@ -52,21 +40,11 @@ export async function submitVote(
   playerId: string,
   target: string
 ): Promise<void> {
-  await request(`${BASE}/${code}/vote`, {
-    method: "POST",
-    headers: { "X-Player-Id": playerId },
-    body: JSON.stringify({ target }),
-  });
+  await api.post(code, "vote", playerId, { target });
 }
 
 export async function getPlayerState(code: string, playerId: string): Promise<WWPrivateState> {
-  return request(`${BASE}/${code}/state`, {
-    headers: { "X-Player-Id": playerId },
-  });
+  return api.get(code, "state", playerId);
 }
 
-export function buildWsUrl(code: string, playerId: string): string {
-  const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-  const host = window.location.host;
-  return `${protocol}//${host}/werewolf/api/ww/games/${code}/ws?player_id=${playerId}`;
-}
+export const buildWsUrl = api.wsUrl;

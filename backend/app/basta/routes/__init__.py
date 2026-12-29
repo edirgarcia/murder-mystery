@@ -1,1 +1,0 @@
-"""Basta route package."""

@@ -7,7 +7,7 @@ import {
   type Dispatch,
 } from "react";
 import type { GamePhase, PlayerInfo } from "@shared/types/game";
-import { useSessionRestore } from "@shared/hooks/useRestoreSession";
+import { useSessionRestore } from "@shared/hooks/useSessionRestore";
 import type { RoundResult } from "../types/game";
 
 interface FQState {

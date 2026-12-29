@@ -1,4 +1,4 @@
-import { createLobbyApi, request } from "@shared/api/http";
+import { createGameApi } from "@shared/api/http";
 import type {
   AccusationResult,
   GameOverData,
@@ -9,12 +9,12 @@ import type {
 
 const BASE = "/prisoners-dilemma/api/pd/games";
 
-const lobby = createLobbyApi(BASE);
-export const createGame = lobby.createGame;
-export const joinGame = lobby.joinGame;
+const api = createGameApi(BASE);
+export const createGame = api.createGame;
+export const joinGame = api.joinGame;
 
 export async function getGameInfo(code: string): Promise<PDGameInfo> {
-  return lobby.getGameInfo<PDGameInfo>(code);
+  return api.getGameInfo<PDGameInfo>(code);
 }
 
 export async function startGame(
@@ -22,17 +22,11 @@ export async function startGame(
   hostId: string,
   options?: { voting_seconds?: number; accusation_seconds?: number }
 ): Promise<void> {
-  await request(`${BASE}/${code}/start`, {
-    method: "POST",
-    headers: { "X-Player-Id": hostId },
-    body: JSON.stringify(options ?? {}),
-  });
+  await api.post(code, "start", hostId, options ?? {});
 }
 
 export async function getPrivateState(code: string, playerId: string): Promise<PDPrivateState> {
-  return request(`${BASE}/${code}/me`, {
-    headers: { "X-Player-Id": playerId },
-  });
+  return api.get(code, "me", playerId);
 }
 
 export async function submitVote(
@@ -41,11 +35,7 @@ export async function submitVote(
   choice: "trust" | "betray",
   sabotage: boolean
 ): Promise<void> {
-  await request(`${BASE}/${code}/vote`, {
-    method: "POST",
-    headers: { "X-Player-Id": playerId },
-    body: JSON.stringify({ choice, sabotage }),
-  });
+  await api.post(code, "vote", playerId, { choice, sabotage });
 }
 
 export async function submitAccusation(
@@ -54,16 +44,9 @@ export async function submitAccusation(
   accuse: boolean,
   targetId: string | null
 ): Promise<void> {
-  await request(`${BASE}/${code}/accuse`, {
-    method: "POST",
-    headers: { "X-Player-Id": playerId },
-    body: JSON.stringify({ accuse, target_id: targetId }),
-  });
+  await api.post(code, "accuse", playerId, { accuse, target_id: targetId });
 }
 
-export function buildWsUrl(code: string, playerId: string): string {
-  const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-  return `${protocol}//${window.location.host}/prisoners-dilemma/api/pd/games/${code}/ws?player_id=${playerId}`;
-}
+export const buildWsUrl = api.wsUrl;
 
 export type { RoundResult, AccusationResult, GameOverData };

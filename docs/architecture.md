@@ -1,4 +1,7 @@
-# Architecture
+# Murder Mystery Architecture
+
+This document covers the Murder Mystery game and its puzzle engine. For the platform
+layout shared by all games, see the README and [adding-a-game.md](adding-a-game.md).
 
 ## Overview
 
@@ -13,7 +16,7 @@ All state is in-memory. There's no database — restarting the server clears eve
 
 ## Puzzle Engine
 
-The engine lives in `backend/app/puzzle/` and follows a pipeline:
+The engine lives in `backend/app/murder_mystery/puzzle/` and follows a pipeline:
 
 ```
 schema  →  generator  →  murder  →  clues  →  selector  →  distributor
@@ -108,43 +111,57 @@ Bidirectional string-to-integer mapping per category. CP-SAT requires integer va
 
 ### Backend API
 
-| Endpoint                        | Method | Purpose                    |
-|---------------------------------|--------|----------------------------|
-| `/api/games`                    | POST   | Create a game room         |
-| `/api/games/{code}/join`        | POST   | Join a room                |
-| `/api/games/{code}`             | GET    | Room info (phase, players) |
-| `/api/games/{code}/start`       | POST   | Host starts the game       |
-| `/api/games/{code}/card`        | GET    | Get your clue card         |
-| `/api/games/{code}/guess`       | POST   | Submit accusation          |
-| `/api/games/{code}/solution`    | GET    | Reveal solution (after game ends) |
-| `/api/games/{code}/ws`          | WS     | Real-time events           |
+All routes are under `/api/mm/games`. The first three and the WebSocket come from the
+shared lobby (`backend/app/shared/routes/`); the rest are in `murder_mystery/routes.py`.
+
+| Endpoint            | Method | Purpose                                         |
+|---------------------|--------|-------------------------------------------------|
+| ``                  | POST   | Create a game room                              |
+| `/{code}/join`      | POST   | Join a room                                     |
+| `/{code}`           | GET    | Room info (phase, players, round state)         |
+| `/{code}/ws`        | WS     | Real-time events                                |
+| `/{code}/start`     | POST   | Host starts: load a puzzle, play the intro      |
+| `/{code}/begin`     | POST   | Host starts round 1 by hand (the intro does this automatically) |
+| `/{code}/advance`   | POST   | Host moves to the next round, or ends after round 3 |
+| `/{code}/card`      | GET    | Your clue card (clues unlock by round)          |
+| `/{code}/guess`     | POST   | Submit an accusation (from round 2)             |
+| `/{code}/end`       | POST   | Host ends the game                              |
+| `/{code}/reset`     | POST   | Host returns a finished game to the lobby       |
+| `/{code}/results`   | GET    | Leaderboard and solution (after the game ends)  |
 
 ### WebSocket Events
 
-| Event                | Direction      | Data                            |
-|----------------------|----------------|---------------------------------|
-| `player_joined`      | server → client | `{player_id, player_name}`     |
-| `player_disconnected`| server → client | `{player_id, player_name}`     |
-| `game_starting`      | server → client | `{message}`                    |
-| `game_started`       | server → client | `{message}`                    |
-| `guess_made`         | server → client | `{player_name, suspect, correct}` |
-| `game_over`          | server → client | `{murderer}`                   |
-| `ping` / `pong`      | client ↔ server | keepalive                      |
+| Event                 | Data                                                  |
+|-----------------------|-------------------------------------------------------|
+| `player_joined`       | `{player_id, player_name}`                            |
+| `player_disconnected` | `{player_id, player_name}`                            |
+| `game_starting`       | `{message}`                                           |
+| `generation_failed`   | `{error}`                                             |
+| `game_started`        | `{message, murder_weapon, player_names}`              |
+| `intro_narration`     | `{text, sound}` (the dashboard plays it and acks)     |
+| `round_started`       | `{round, started_at, duration_seconds, total_rounds}` |
+| `round_advanced`      | `{round, started_at, duration_seconds}`               |
+| `guess_made`          | `{player_name, guesses_count, total_players}`         |
+| `game_over`           | `{murderer, leaderboard, ...traitor-mode fields}`     |
+| `game_reset`          | `{}`                                                  |
+| `host_left`           | `{}`                                                  |
 
-### Game State (`game_state.py`)
+Clients send `ping`, `narration_ack` and `skip_intro`.
 
-A singleton `GameStore` holds all active `GameRoom` objects in a dict. Each room tracks:
-- Players and their WebSocket connections
-- Game phase: `lobby` → `generating` → `playing` → `finished`
-- Puzzle solution, cards, murder info, and guesses
+### Game State (`murder_mystery/game_state.py`)
+
+`store` is a `GameStore[MurderRoom]`. Each `MurderRoom` extends the shared
+`BaseGameRoom` (players, connections, phase, host) with the puzzle solution, cards,
+round timers and guesses. Phases run `lobby` → `generating` → `playing` → `finished`.
+
+Puzzles are normally loaded from pre-generated JSON in `murder_mystery/data/puzzles/`
+and relabelled with the real player names (`puzzle/relabel.py`); set `LIVE_GENERATE`
+in `config.py` to generate them on demand instead. `backend/scripts/pregenerate.py`
+produces the JSON files.
 
 ### Frontend
 
-React SPA with five pages following the game flow:
-
-```
-HomePage  →  LobbyPage  →  GamePage  →  GuessPage  →  ResultPage
-  /          /lobby/:code   /game/:code  /guess/:code  /result/:code
-```
-
-State is managed via React Context (`GameContext`). The WebSocket hook (`useWebSocket`) handles real-time updates. HTTP calls go through `api/http.ts`.
+`frontend/src/murder-mystery/` is a React SPA. Players go Home → Lobby → Game → Guess →
+Result; the host runs the game from the Dashboard page. State lives in
+`context/GameContext.tsx`, real-time updates come through the shared `useWebSocket`
+hook, and HTTP calls go through `api/http.ts`.

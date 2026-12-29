@@ -11,7 +11,7 @@ import random
 import string
 from dataclasses import dataclass, field
 
-from fastapi import WebSocket
+from fastapi import HTTPException, WebSocket
 
 from .config import ROOM_CODE_LENGTH
 from .models import GamePhase
@@ -36,6 +36,19 @@ class BaseGameRoom:
     skip_intro: asyncio.Event | None = None
     # Pending teardown when the host disconnects (cancelled if host reconnects)
     host_teardown_task: asyncio.Task | None = None
+    # Set by the dashboard when the current narration line finished playing
+    narration_ack: asyncio.Event | None = None
+    # The game's main loop, if it has one
+    game_task: asyncio.Task | None = None
+
+    def background_tasks(self) -> list[asyncio.Task | None]:
+        """Tasks to cancel when the room is torn down. Override to add more."""
+        return [self.game_task]
+
+    def cancel_background_tasks(self) -> None:
+        for task in self.background_tasks():
+            if task is not None and not task.done():
+                task.cancel()
 
 
 class GameStore[T: BaseGameRoom]:
@@ -85,3 +98,21 @@ class GameStore[T: BaseGameRoom]:
 
     def is_host(self, room: T, client_id: str) -> bool:
         return room.host_id == client_id
+
+    # --- Route guards: look something up or fail the request ---
+
+    def require_room(self, code: str) -> T:
+        room = self.get_room(code)
+        if room is None:
+            raise HTTPException(status_code=404, detail="Game not found")
+        return room
+
+    def require_host(self, room: T, client_id: str, action: str = "do that") -> None:
+        if not self.is_host(room, client_id):
+            raise HTTPException(status_code=403, detail=f"Only the host can {action}")
+
+    def require_player(self, room: T, player_id: str) -> Player:
+        player = self.get_player(room, player_id)
+        if player is None:
+            raise HTTPException(status_code=404, detail="Player not found")
+        return player
