@@ -49,6 +49,10 @@ export interface DigitizeOptions {
   width_mm: number;
   spacing_mm: number;
   angle: number;
+  /** auto = long shapes are filled along their length; `angle` is used for the rest. */
+  direction: "auto" | "fixed";
+  /** Sparse cross layer under every fill, for better coverage. */
+  underlay: boolean;
   background: BackgroundMode;
   /** Thin strokes: bold = triple stitch, fine = single run, off = filled like areas. */
   outlines: OutlineStyle;
@@ -59,6 +63,8 @@ export const DEFAULT_DIGITIZE: DigitizeOptions = {
   width_mm: 80,
   spacing_mm: 0.4,
   angle: 45,
+  direction: "auto",
+  underlay: true,
   background: "outside",
   outlines: "bold",
 };
@@ -87,6 +93,10 @@ export interface ImageAnalysis {
   photo_like: boolean;
   est_stitches: number;
   trims: number;
+  /** Needle moves without sewing, and how much of that thread nothing later covers. */
+  jumps: number;
+  jump_mm: number;
+  exposed_jump_mm: number;
   /** Thin strokes sewn as outline stitches, and their total length. */
   lines: number;
   line_mm: number;

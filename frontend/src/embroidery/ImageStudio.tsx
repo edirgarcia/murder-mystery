@@ -239,6 +239,27 @@ export default function ImageStudio({ file, options, onOptions, onStartOver, onC
                     </button>
                   ))}
                 </div>
+                <label className="mt-1 flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={options.direction === "auto"}
+                    onChange={(e) => set({ direction: e.target.checked ? "auto" : "fixed" })}
+                  />
+                  <span>{t.img.followShape}</span>
+                </label>
+                <span className="text-xs text-stone-400">{t.img.followShapeHint}</span>
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={options.underlay}
+                    onChange={(e) => set({ underlay: e.target.checked })}
+                  />
+                  <span>{t.img.underlay}</span>
+                </label>
+                <span className="text-xs text-stone-400">{t.img.underlayHint}</span>
               </div>
 
               <label className="flex flex-col gap-1">
@@ -308,6 +329,14 @@ function Report({ analysis: a }: { analysis: ImageAnalysis }) {
     [t.img.detailLost, pct(a.lost_pct)],
     [t.img.stitches, num(a.est_stitches)],
     [t.img.trims, num(a.trims)],
+    [
+      t.img.jumps,
+      a.jumps === 0
+        ? t.img.jumpsNone
+        : a.exposed_jump_mm > 0
+          ? t.img.jumpsToCut(num(a.jumps), num(a.exposed_jump_mm))
+          : t.img.jumpsHidden(num(a.jumps)),
+    ],
     ...(a.lines > 0 ? [[t.img.outlines, t.img.linesValue(a.lines, num(a.line_mm))] as [string, string]] : []),
     [t.img.time, t.img.minutes(num(a.est_minutes))],
   ];
