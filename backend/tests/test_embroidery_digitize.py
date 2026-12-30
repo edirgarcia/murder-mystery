@@ -8,8 +8,10 @@ import pyembroidery as pe
 import pytest
 from fastapi.testclient import TestClient
 from PIL import Image, ImageDraw
+from scipy.ndimage import distance_transform_edt
 
 from app.embroidery import digitize as d
+from app.embroidery import routing
 from app.embroidery.editor import EditError, describe, read_pattern
 from app.main import app
 
@@ -314,6 +316,190 @@ class TestBuild:
         xs = [x for x, y, c in pattern.stitches if c == pe.STITCH]
         left = min(xs)
         assert not any(455 < x - left < 500 for x in xs)
+
+
+def _shapes(draw, size=(400, 400)) -> bytes:
+    """Flat shapes on a transparent background, drawn by `draw(g)`."""
+    im = Image.new("RGBA", size, (0, 0, 0, 0))
+    draw(ImageDraw.Draw(im))
+    return _png(im)
+
+
+BLUE, RED = (40, 90, 200, 255), (220, 30, 40, 255)
+
+
+class TestRouting:
+    """The needle avoids jumps, and the ones left get sewn over (routing.py)."""
+
+    def _plan(self, data: bytes, **kw):
+        opts = d.DigitizeOptions(width_mm=80, **kw)
+        p = d.prepare(data, opts)
+        return p, opts, d.plan_stitches(p, opts)
+
+    def test_one_shape_is_sewn_without_jumps(self):
+        """A ring splits into several fill sections; they are joined by
+        walking around inside the ring, not by jumping across the hole."""
+        ring = _shapes(lambda g: (g.ellipse([20, 20, 380, 380], fill=BLUE), g.ellipse([120, 120, 280, 280], fill=(0, 0, 0, 0))))
+        p, opts, plan = self._plan(ring)
+        assert sum(len(runs) for _, runs in plan.blocks) == 1  # one continuous run
+        assert plan.jumps == 0
+        pattern = d.build_pattern(p, opts, "ring", plan)
+        assert [c for _, _, c in pattern.stitches].count(pe.JUMP) == 1  # only the move to the start
+
+    def test_walks_stay_inside_the_shape(self):
+        ring = _shapes(lambda g: (g.ellipse([20, 20, 380, 380], fill=BLUE), g.ellipse([120, 120, 280, 280], fill=(0, 0, 0, 0))))
+        p, opts, plan = self._plan(ring)
+        pattern = d.build_pattern(p, opts, "ring", plan)
+        unit = p.px_mm * 10
+        k = len(p.palette)
+        # Bare fabric more than 0.5 mm from the shape (fill rows overshoot the edge by PULL_COMP_MM).
+        hole = distance_transform_edt(p.labels == k) * p.px_mm > 0.5
+        prev = None
+        for x, y, cmd in pattern.stitches:
+            if cmd == pe.STITCH and prev is not None:
+                for t in np.linspace(0, 1, 12):
+                    px, py = (prev[0] + (x - prev[0]) * t) / unit, (prev[1] + (y - prev[1]) * t) / unit
+                    iy, ix = min(int(py), hole.shape[0] - 1), min(int(px), hole.shape[1] - 1)
+                    assert not hole[iy, ix], "a stitch crosses bare fabric"
+            prev = (x, y) if cmd in (pe.STITCH, pe.JUMP) else prev
+
+    def test_separate_shapes_jump_only_the_gap(self):
+        """Two squares 8 mm apart: one jump, about as long as the gap, however
+        far apart the last stitch of one and the first of the other are."""
+        two = _shapes(lambda g: (g.rectangle([0, 0, 179, 399], fill=BLUE), g.rectangle([220, 0, 399, 399], fill=BLUE)))
+        _, _, plan = self._plan(two)
+        assert plan.jumps == 1
+        assert 7 < plan.jump_mm < 10  # gap = 40 px of 400 px = 8 mm
+
+    def test_scattered_details_are_sewn_first_and_walk_under_the_fill(self):
+        """Red dots on a blue disk: sewn before the blue, the needle walks from
+        dot to dot where the blue will cover it, so nothing is left to cut."""
+
+        def dots(g):
+            g.ellipse([20, 20, 380, 380], fill=BLUE)
+            for cx, cy in [(120, 130), (280, 130), (200, 290)]:
+                g.ellipse([cx - 14, cy - 14, cx + 14, cy + 14], fill=RED)
+
+        p, opts, plan = self._plan(_shapes(dots))
+        assert plan.jumps == 0
+        pattern = d.build_pattern(p, opts, "dots", plan)
+        first, last = pattern.threadlist[0].hex_color(), pattern.threadlist[-1].hex_color()
+        assert int(first[1:3], 16) > 180 and int(last[5:7], 16) > 150  # red first, blue last
+        a = d.analyze(p, opts)
+        assert (a["jumps"], a["exposed_jump_mm"]) == (0, 0)
+
+    def test_uncovered_jump_thread_is_reported(self):
+        two = _shapes(lambda g: (g.rectangle([0, 0, 179, 399], fill=BLUE), g.rectangle([220, 0, 399, 399], fill=BLUE)))
+        opts = d.DigitizeOptions(width_mm=80)
+        a = d.analyze(d.prepare(two, opts), opts)
+        assert a["jumps"] == 1
+        assert 7 <= a["exposed_jump_mm"] <= 10  # it crosses bare fabric
+
+    def test_strokes_meeting_at_a_junction_form_one_chain(self):
+        """A T: three strokes from one junction. One of them is walked twice
+        (out and back) so the needle never has to jump."""
+        j = (50.0, 50.0)
+        strokes = [np.array([j, (0.0, 50.0)]), np.array([j, (100.0, 50.0)]), np.array([(50.0, 0.0), j])]
+        chains = routing.chain_lines(strokes, 0.1)
+        assert len(chains) == 1
+        chain = chains[0]
+        assert sorted(i for i, _, retrace in chain if not retrace) == [0, 1, 2]  # each sewn once
+        assert sum(1 for _, _, retrace in chain if retrace) == 1  # one walked back along
+        # Consecutive strokes join end to start: the path is continuous.
+        ends = [(strokes[i][::-1] if rev else strokes[i]) for i, rev, _ in chain]
+        for a, b in zip(ends[:-1], ends[1:]):
+            assert np.allclose(a[-1], b[0])
+
+    def test_closed_outline_needs_no_retracing(self):
+        sq = [(0.0, 0.0), (100.0, 0.0), (100.0, 100.0), (0.0, 100.0)]
+        strokes = [np.array([sq[i], sq[(i + 1) % 4]]) for i in range(4)]
+        (chain,) = routing.chain_lines(strokes, 0.1)
+        assert len(chain) == 4 and not any(retrace for _, _, retrace in chain)
+
+    def test_unconnected_strokes_stay_separate(self):
+        strokes = [np.array([(0.0, 0.0), (50.0, 0.0)]), np.array([(0.0, 80.0), (50.0, 80.0)])]
+        assert len(routing.chain_lines(strokes, 0.1)) == 2
+
+    def test_order_hides_jump_threads_but_never_buries_strokes(self):
+        # Unit 0's jumps cross unit 1, so 1 should come later to cover them...
+        price = {(0, 1): 20.0, (1, 0): 0.0}
+        order, cost = routing.order_units([0, 1], lambda u, before: price[(u, before)], {0: 100, 1: 10})
+        assert order == [0, 1] and cost == 0
+        # ...unless that would bury unit 1's strokes under unit 0... then the
+        # cheaper damage wins.
+        price = {(0, 1): 20.0, (1, 0): 500.0}
+        order, _ = routing.order_units([0, 1], lambda u, before: price[(u, before)], {0: 100, 1: 10})
+        assert order == [1, 0]
+
+
+class TestCoverage:
+    """Underlay, pull compensation and fill direction (how solid the fill looks)."""
+
+    def _stitches(self, data: bytes, **kw):
+        opts = d.DigitizeOptions(width_mm=80, **kw)
+        p = d.prepare(data, opts)
+        pattern = d.build_pattern(p, opts, "x")
+        pts = np.array([(x, y) for x, y, c in pattern.stitches if c == pe.STITCH], dtype=float)
+        return p, pts
+
+    def _direction(self, pts: np.ndarray) -> float:
+        """Dominant stitch direction in degrees (0-180), weighted by stitch length."""
+        seg = np.diff(pts, axis=0)
+        seg = seg[np.hypot(*seg.T) > 15]  # full-length fill stitches only
+        ang = (np.degrees(np.arctan2(seg[:, 1], seg[:, 0])) % 180).round(-1) % 180
+        values, counts = np.unique(ang, return_counts=True)
+        return float(values[counts.argmax()])
+
+    def test_underlay_adds_a_cross_layer(self):
+        square = _shapes(lambda g: g.rectangle([40, 40, 360, 360], fill=BLUE))
+        _, plain = self._stitches(square, underlay=False)
+        p, full = self._stitches(square, underlay=True)
+        assert 1.1 < len(full) / len(plain) < 1.5  # sparse: a fraction of the fill
+        # The underlay is sewn first, at right angles to the 45° fill.
+        first = full[: len(full) - len(plain)]
+        assert self._direction(first) == pytest.approx(135, abs=10)
+        assert self._direction(full[-len(plain) :]) == pytest.approx(45, abs=10)
+
+    def test_underlay_stays_inside_the_shape(self):
+        square = _shapes(lambda g: g.rectangle([40, 40, 360, 360], fill=BLUE))
+        opts = d.DigitizeOptions(width_mm=80)
+        p = d.prepare(square, opts)
+        pieces, _ = d._fill_pieces(p, 0, opts)
+        unit = p.px_mm * 10
+        inside = distance_transform_edt(p.labels == 0) * p.px_mm
+        for piece in pieces:
+            if piece.layer == 0:
+                for x, y in piece.pts:
+                    assert inside[int(y / unit), int(x / unit)] > d.UNDERLAY_INSET_MM - 0.25
+
+    def test_fill_rows_overshoot_the_edge_slightly(self):
+        square = _shapes(lambda g: g.rectangle([40, 40, 360, 360], fill=BLUE))
+        p, pts = self._stitches(square, direction="fixed", angle=0, underlay=False)
+        xs = np.nonzero((p.labels == 0).any(axis=0))[0]
+        shape_width = (xs.max() - xs.min() + 1) * p.px_mm * 10  # 1/10 mm
+        sewn_width = pts[:, 0].max() - pts[:, 0].min()
+        assert sewn_width == pytest.approx(shape_width + 2 * d.PULL_COMP_MM * 10, abs=1.5)
+
+    def test_long_shapes_are_filled_along_their_length(self):
+        tall = _shapes(lambda g: g.rectangle([150, 10, 250, 390], fill=BLUE))
+        _, pts = self._stitches(tall, underlay=False)
+        assert self._direction(pts) == pytest.approx(90, abs=10)  # vertical, not the 45° default
+        _, pts = self._stitches(tall, underlay=False, direction="fixed")
+        assert self._direction(pts) == pytest.approx(45, abs=10)
+
+    def test_compact_shapes_keep_the_chosen_angle(self):
+        disk = _shapes(lambda g: g.ellipse([20, 20, 380, 380], fill=BLUE))
+        _, pts = self._stitches(disk, underlay=False, angle=0)
+        assert self._direction(pts) in (0.0, 180.0)
+
+    def test_each_shape_gets_its_own_direction(self):
+        """A tall bar and a wide bar of the same color run in different directions."""
+        mask = np.zeros((300, 300), dtype=bool)
+        mask[20:280, 20:60] = True  # tall
+        mask[240:280, 120:290] = True  # wide
+        groups = d._fill_directions(mask, np.radians(45), True)
+        angles = sorted(round(np.degrees(a) % 180) for a, _ in groups)
+        assert angles == [0, 90]
 
 
 class TestRoutes:

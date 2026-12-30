@@ -10,8 +10,12 @@ pyembroidery only reads/writes stitch files, so the digitizing lives here:
 5. Analyze complexity (colors needed, photo-likeness, fine detail, regions,
    stitch estimate) so the UI can say whether the image will stitch well.
 6. Fill each color with back-and-forth rows (tatami): rows are split into
-   sections that can be sewn continuously, sections are joined with jumps or
-   trims, and each section is tied in/off with lock stitches.
+   sections that can be sewn continuously. Elongated shapes are filled along
+   their long axis; a sparse underlay at right angles goes underneath, and
+   rows run slightly past the edge to make up for the thread pulling in.
+7. Route the stitching (see routing.py): join sections and outline strokes
+   with running stitches instead of jumps wherever a hidden path exists, and
+   order the colors so the jump threads that remain get sewn over.
 
 Coordinates in the output pattern are in 1/10 mm, Y pointing down.
 """
@@ -31,7 +35,9 @@ from pydantic import BaseModel, Field
 from pyembroidery.EmbThreadPec import get_thread_set
 from scipy import ndimage
 
+from . import routing
 from .editor import EditError
+from .routing import Piece
 
 Image.MAX_IMAGE_PIXELS = 40_000_000
 
@@ -44,6 +50,13 @@ MIN_REGION_MM2 = 1.0  # smaller color specks are merged into neighbors
 THIN_MM = 1.0  # features narrower than this are hard to fill-stitch
 TRIM_MM = 4.0  # travel farther than this gets a trim
 LOCK_MM = 0.4
+# Coverage. A fill alone lets fabric show between rows and pulls away from
+# its edges; these are the standard remedies.
+UNDERLAY_SPACING_MM = 2.0  # sparse first layer, at right angles to the fill
+UNDERLAY_INSET_MM = 0.6  # kept inside the shape so it never peeks out
+PULL_COMP_MM = 0.2  # each fill row runs this far past the edge at both ends
+ELONGATED = 1.6  # length/width ratio from which a shape is filled along its long axis
+ANGLE_STEP_DEG = 15  # automatic fill directions are rounded to this
 STITCHES_PER_MINUTE = 600
 
 # Complexity thresholds.
@@ -63,6 +76,9 @@ class DigitizeOptions(BaseModel):
     width_mm: float = Field(80, ge=10, le=300)
     spacing_mm: float = Field(0.4, ge=0.25, le=1.0)  # distance between fill rows
     angle: float = Field(45, ge=-180, le=180)  # fill direction, degrees
+    # auto: elongated shapes are filled along their long axis, the rest at `angle`.
+    direction: Literal["auto", "fixed"] = "auto"
+    underlay: bool = True  # sparse cross layer under every fill
     # keep: stitch everything; outside: drop the edge color where it touches
     # the edge; all: drop that color everywhere (holes become bare fabric).
     background: Literal["keep", "outside", "all"] = "outside"
@@ -664,7 +680,8 @@ def analyze(p: Prepared, opts: DigitizeOptions) -> dict:
     thin_pct = thin_px / fg_area_px if fg_area_px else 0.0
 
     # Building the stitches is cheap, so report real counts, not estimates.
-    commands = [s[2] for s in build_pattern(p, opts, "preview").stitches]
+    stitch_plan = plan_stitches(p, opts)
+    commands = [s[2] for s in build_pattern(p, opts, "preview", stitch_plan).stitches]
     est_stitches = commands.count(pe.STITCH)
     trims = commands.count(pe.TRIM)
     # Image share per thread uses the planned image, so line-only colors count.
@@ -751,6 +768,9 @@ def analyze(p: Prepared, opts: DigitizeOptions) -> dict:
         "photo_like": photo_like,
         "est_stitches": est_stitches,
         "trims": trims,
+        "jumps": stitch_plan.jumps,
+        "jump_mm": round(stitch_plan.jump_mm),
+        "exposed_jump_mm": round(stitch_plan.exposed_jump_mm),
         "est_minutes": est_minutes,
         "warnings": warnings,
         "verdict": verdict,
@@ -759,6 +779,34 @@ def analyze(p: Prepared, opts: DigitizeOptions) -> dict:
 
 
 # --- Stitch generation -----------------------------------------------------
+
+
+def _fill_directions(mask: np.ndarray, base: float, auto: bool) -> list[tuple[float, np.ndarray]]:
+    """Split a color's area into (fill angle, mask) groups.
+
+    Each connected shape that is clearly longer than wide (an ear, a tail, a
+    leg) is filled along its long axis: rows are long, there are few
+    turn-arounds, and the stitches follow the shape the way fur or a brush
+    stroke would. Compact shapes keep the base angle.
+    """
+    if not auto or not mask.any():
+        return [(base, mask)]
+    comp, n = ndimage.label(mask, structure=np.ones((3, 3)))
+    ys, xs = np.nonzero(mask)
+    c = comp[ys, xs]
+    count = np.maximum(np.bincount(c, minlength=n + 1), 1)
+    dx = xs - (np.bincount(c, weights=xs, minlength=n + 1) / count)[c]
+    dy = ys - (np.bincount(c, weights=ys, minlength=n + 1) / count)[c]
+    sxx = np.bincount(c, weights=dx * dx, minlength=n + 1) / count
+    syy = np.bincount(c, weights=dy * dy, minlength=n + 1) / count
+    sxy = np.bincount(c, weights=dx * dy, minlength=n + 1) / count
+    mean, diff = (sxx + syy) / 2, np.hypot((sxx - syy) / 2, sxy)
+    ratio = np.sqrt((mean + diff) / np.maximum(mean - diff, 1e-6))  # length / width
+    step = math.radians(ANGLE_STEP_DEG)
+    axis = np.round(0.5 * np.arctan2(2 * sxy, sxx - syy) / step) * step
+    theta = np.where(ratio >= ELONGATED, axis, base)
+    per_pixel = theta[comp]
+    return [(float(a), mask & (per_pixel == a)) for a in np.unique(theta[1:])]
 
 
 def _runs(mask: np.ndarray, spacing_px: float, theta: float) -> list[tuple[int, float, float]]:
@@ -814,17 +862,23 @@ def _sections(runs: list[tuple[int, float, float]]) -> list[list[tuple[int, floa
     return sections
 
 
-def _section_path(section, spacing_px: float, theta: float, px_mm: float) -> list[tuple[float, float]]:
-    """Needle points (in 1/10 mm) for one section, sewn back and forth."""
+def _section_path(
+    section, spacing_px: float, theta: float, px_mm: float, extend_px: float = 0.0
+) -> list[tuple[float, float]]:
+    """Needle points (in 1/10 mm) for one section, sewn back and forth.
+    Every row is lengthened by `extend_px` at both ends (pull compensation)."""
     L = STITCH_MM / px_mm
     min_gap = MIN_STITCH_MM / px_mm
     cos, sin = math.cos(theta), math.sin(theta)
     unit = px_mm * 10
     pts: list[tuple[float, float]] = []
+    link = max(spacing_px, 1.0 / px_mm)  # longest row-to-row step taken directly
+    last: tuple[float, float] | None = None  # (u, v) where the previous row ended
     i = -1
     for row, u0, u1 in section:
         if u1 - u0 < min_gap * 0.6:
             continue
+        u0, u1 = u0 - extend_px, u1 + extend_px
         i += 1
         offset = (row % 3) / 3 * L  # brick (tatami) stagger
         k0 = math.ceil((u0 + min_gap - offset) / L)
@@ -833,85 +887,239 @@ def _section_path(section, spacing_px: float, theta: float, px_mm: float) -> lis
         if i % 2:
             us.reverse()
         v = row * spacing_px
-        for uu in us:
-            pts.append(((uu * cos - v * sin) * unit, (uu * sin + v * cos) * unit))
+        if last is not None and abs(us[0] - last[0]) > link:
+            # The two rows end far apart (the edge runs almost along them).
+            # Cross over where both rows exist, not diagonally past the edge.
+            inner = min(us[0], last[0]) if us[0] > us[-1] else max(us[0], last[0])
+            us = [last[0], inner, inner] + us
+            vs = [last[1], last[1], v] + [v] * (len(us) - 3)
+        else:
+            vs = [v] * len(us)
+        for uu, vv in zip(us, vs):
+            pts.append(((uu * cos - vv * sin) * unit, (uu * sin + vv * cos) * unit))
+        last = (us[-1], v)
     return pts
 
 
-def _add_path(pattern: pe.EmbPattern, pts: list[tuple[float, float]], max_len: float) -> None:
-    """Stitch along pts, splitting long moves and locking both ends."""
+def _add_run(pattern: pe.EmbPattern, run: list[routing.Segment]) -> None:
+    """Sew a run of segments without lifting the needle: long moves are split
+    to each segment's stitch length, and only the two ends get lock stitches."""
+    pts: list[tuple[float, float]] = []
+    for seg, max_len in run:
+        for x, y in seg:
+            if not pts:
+                pts.append((x, y))
+                continue
+            px, py = pts[-1]
+            dist = math.hypot(x - px, y - py)
+            if dist < 1:
+                continue
+            steps = max(1, math.ceil(dist / max_len))
+            pts += [(px + (x - px) * s / steps, py + (y - py) * s / steps) for s in range(1, steps + 1)]
     if not pts:
         return
-    x0, y0 = pts[0]
-    pattern.add_stitch_absolute(pe.STITCH, x0, y0)
-    if len(pts) > 1:
-        # Tie in: tiny back-and-forth toward the next point.
-        dx, dy = pts[1][0] - x0, pts[1][1] - y0
+
+    def lock(at: tuple[float, float], toward: tuple[float, float]) -> None:
+        dx, dy = toward[0] - at[0], toward[1] - at[1]
         d = math.hypot(dx, dy) or 1
-        lx, ly = x0 + dx / d * LOCK_MM * 10, y0 + dy / d * LOCK_MM * 10
-        pattern.add_stitch_absolute(pe.STITCH, lx, ly)
-        pattern.add_stitch_absolute(pe.STITCH, x0, y0)
-    px, py = x0, y0
-    for x, y in pts[1:]:
-        dist = math.hypot(x - px, y - py)
-        if dist < 1:
-            continue
-        steps = max(1, math.ceil(dist / max_len))
-        for s in range(1, steps + 1):
-            pattern.add_stitch_absolute(pe.STITCH, px + (x - px) * s / steps, py + (y - py) * s / steps)
-        px, py = x, y
+        pattern.add_stitch_absolute(pe.STITCH, at[0] + dx / d * LOCK_MM * 10, at[1] + dy / d * LOCK_MM * 10)
+        pattern.add_stitch_absolute(pe.STITCH, *at)
+
+    pattern.add_stitch_absolute(pe.STITCH, *pts[0])
     if len(pts) > 1:
-        # Tie off.
-        bx, by = pts[-2]
-        dx, dy = bx - px, by - py
-        d = math.hypot(dx, dy) or 1
-        pattern.add_stitch_absolute(pe.STITCH, px + dx / d * LOCK_MM * 10, py + dy / d * LOCK_MM * 10)
-        pattern.add_stitch_absolute(pe.STITCH, px, py)
+        lock(pts[0], pts[1])  # tie in
+    for q in pts[1:]:
+        pattern.add_stitch_absolute(pe.STITCH, *q)
+    if len(pts) > 1:
+        lock(pts[-1], pts[-2])  # tie off
 
 
-def build_pattern(p: Prepared, opts: DigitizeOptions, name: str) -> pe.EmbPattern:
-    k = len(p.palette)
-    theta = math.radians(opts.angle)
+@dataclass
+class StitchPlan:
+    blocks: list[tuple[int, list[list[routing.Segment]]]]  # (color, runs) in sewing order
+    jumps: int = 0  # needle moves without sewing, within a color
+    jump_mm: float = 0.0
+    exposed_jump_mm: float = 0.0  # jump thread nothing later covers: cut it by hand
+
+
+def _fill_pieces(p: Prepared, v: int, opts: DigitizeOptions) -> tuple[list[Piece], np.ndarray]:
+    """Underlay and fill sections of one color, plus a map of which fill
+    section covers each pixel."""
+    h, w = p.labels.shape
+    sec_img = Image.new("I", (w, h), 0)
+    draw = ImageDraw.Draw(sec_img)
     spacing_px = opts.spacing_mm / p.px_mm
+    width = math.ceil(spacing_px) + 1
+    mask = p.labels == v
+    inset = None
+    if opts.underlay and mask.any():
+        inset = ndimage.binary_erosion(mask, iterations=max(1, round(UNDERLAY_INSET_MM / p.px_mm)))
+    underlay: list[Piece] = []
+    fill: list[Piece] = []
+    for theta, part in _fill_directions(mask, math.radians(opts.angle), opts.direction == "auto"):
+        if inset is not None:
+            cross, gap = theta + math.pi / 2, UNDERLAY_SPACING_MM / p.px_mm
+            for sec in _sections(_runs(part & inset, gap, cross)):
+                if len(path := _section_path(sec, gap, cross, p.px_mm)) > 1:
+                    underlay.append(Piece(path, STITCH_MM * 10, layer=0))
+        cos, sin = math.cos(theta), math.sin(theta)
+        for sec in _sections(_runs(part, spacing_px, theta)):
+            path = _section_path(sec, spacing_px, theta, p.px_mm, PULL_COMP_MM / p.px_mm)
+            if not path:
+                continue
+            sid = len(fill) + 1
+            for row, u0, u1 in sec:
+                y = row * spacing_px
+                draw.line(
+                    [(u0 * cos - y * sin, u0 * sin + y * cos), (u1 * cos - y * sin, u1 * sin + y * cos)],
+                    fill=sid,
+                    width=width,
+                )
+            fill.append(Piece(path, STITCH_MM * 10, sid, layer=1))
+    return underlay + fill, np.asarray(sec_img)
 
-    # Blocks of (color, paths, max stitch length): fills first (big areas
-    # first, details on top), then lines on top of everything.
-    blocks: list[tuple[int, list[list[tuple[float, float]]], float]] = []
+
+def _line_pieces(lines: list[Line], px_mm: float, style: str) -> list[Piece]:
+    """Outline strokes of one color, chained through their junctions."""
+    pieces = []
+    for chain in routing.chain_lines([ln.points for ln in lines], px_mm):
+        pts: list[tuple[float, float]] = []
+        for idx, rev, retrace in chain:
+            ln = lines[idx]
+            stroke = Line(ln.color, ln.points[::-1] if rev else ln.points)
+            # Walking back along a stroke to reach the next one is a plain run.
+            pts += _line_stitches(stroke, px_mm, "fine" if retrace else style)
+        if len(pts) > 1:
+            pieces.append(Piece(pts, LINE_STITCH_MM * 10 + 1, layer=2))
+    return pieces
+
+
+@dataclass
+class _Unit:
+    """Part of one color that is sewn in one go, with a first routing of it."""
+
+    color: int
+    has_fill: bool
+    has_lines: bool
+    router: routing.ColorRouter
+    pieces: list[Piece]
+    plan: routing.ColorPlan
+    over: np.ndarray  # pixels of its jump threads per label they cross
+    own_exposed: int
+
+
+def plan_stitches(p: Prepared, opts: DigitizeOptions) -> StitchPlan:
+    """Decide the sewing order and the needle's route (see routing.py)."""
+    k = len(p.palette)
+    h, w = p.labels.shape
     share = p.line_share if p.line_share is not None else np.zeros(k)
+    # Line-art colors (mostly strokes) are sewn last, on top of every fill.
     on_top = {ln.color for ln in p.lines if share[ln.color] >= LINE_ART_SHARE}
-    areas = [(int((p.labels == v).sum()), v) for v in range(k)]
-    for area, v in sorted(areas, reverse=True):
-        if not area and not any(ln.color == v for ln in p.lines):
-            continue
-        paths = [
-            path
-            for sec in _sections(_runs(p.labels == v, spacing_px, theta))
-            if (path := _section_path(sec, spacing_px, theta, p.px_mm))
-        ]
-        if paths:
-            blocks.append((v, paths, STITCH_MM * 10))
-        if v not in on_top:
-            # A fill color's few thin strokes: sew right after its fill, same thread.
-            own = [_line_stitches(ln, p.px_mm, opts.outlines) for ln in p.lines if ln.color == v]
-            if own := [q for q in own if len(q) > 1]:
-                blocks.append((v, own, LINE_STITCH_MM * 10 + 1))
-    # Line-art colors (outlines) go last, on top of every fill.
-    line_colors = sorted(on_top)
-    if blocks and blocks[-1][0] in line_colors:  # continue in the same thread
-        line_colors.remove(blocks[-1][0])
-        line_colors.insert(0, blocks[-1][0])
-    for v in line_colors:
-        paths = [_line_stitches(ln, p.px_mm, opts.outlines) for ln in p.lines if ln.color == v]
-        blocks.append((v, [q for q in paths if len(q) > 1], LINE_STITCH_MM * 10 + 1))
+    area = np.bincount(p.labels.ravel(), minlength=k + 1)
 
+    fills: dict[int, tuple[list[Piece], np.ndarray]] = {}
+    lines: dict[int, tuple[list[Piece], np.ndarray]] = {}
+    under = np.zeros((k, k + 1), dtype=np.int64)  # under[c][d]: c's strokes lying on d's fill
+    for v in range(k):
+        pieces, sec_map = _fill_pieces(p, v, opts)
+        if pieces:
+            fills[v] = (pieces, sec_map)
+        own = [ln for ln in p.lines if ln.color == v]
+        if own and (pieces := _line_pieces(own, p.px_mm, opts.outlines)):
+            img = Image.new("1", (w, h), 0)
+            draw = ImageDraw.Draw(img)
+            for ln in own:
+                draw.line([tuple(q) for q in ln.points], fill=1, width=3)
+            strokes = np.asarray(img)
+            lines[v] = (pieces, strokes)
+            under[v] = np.bincount(p.labels[strokes], minlength=k + 1)
+            under[v, v] = 0
+
+    cache: dict[tuple[int, bool, bool], _Unit] = {}
+
+    def unit(v: int, fill: bool, line: bool) -> _Unit:
+        """Color v's fill, its strokes, or both, routed on their own."""
+        if (v, fill, line) not in cache:
+            pieces = (fills[v][0] if fill else []) + (lines[v][0] if line else [])
+            router = routing.ColorRouter(
+                p.labels, v, p.px_mm, k + 1, fills[v][1] if fill else None, lines[v][1] if line else None
+            )
+            plan = router.plan(pieces)
+            over = sum((j.over for j in plan.jumps), np.zeros(k + 1, dtype=np.int64))
+            cache[(v, fill, line)] = _Unit(
+                v, fill, line, router, pieces, plan, over, sum(j.own_exposed for j in plan.jumps)
+            )
+        return cache[(v, fill, line)]
+
+    def price(u: _Unit, before: _Unit) -> float:
+        """Visible damage (mm) from sewing `before` ahead of u."""
+        px = 0.0
+        if before.has_fill:  # u's jump threads across it are never covered
+            px += u.over[before.color]
+        if before.has_lines and u.has_fill:  # u's fill buries its strokes
+            px += under[before.color, u.color] * routing.BURY_WEIGHT
+        return float(px) * p.px_mm
+
+    def arrange(split: frozenset[int]) -> tuple[float, list[_Unit]]:
+        """Best order when the colors in `split` sew their strokes in a
+        separate late pass, and how much loose thread it leaves visible."""
+        early = [unit(v, v in fills, v in lines and v not in split) for v in range(k) if v not in on_top and v in fills]
+        late = [unit(v, v in fills, v in lines) for v in sorted(on_top) if v in fills or v in lines]
+        late += [unit(v, False, True) for v in range(k) if v in lines and v not in on_top and (v in split or v not in fills)]
+        areas = {id(u): int(area[u.color]) if u.has_fill else 0 for u in early + late}
+        total = routing.THREAD_CHANGE_MM * len(split)
+        order: list[_Unit] = []
+        for group in (early, late):
+            by_id = {id(u): u for u in group}
+            keys, cost = routing.order_units(list(by_id), lambda a, b: price(by_id[a], by_id[b]), areas)
+            order += [by_id[i] for i in keys]
+            total += cost
+        total += sum(price(u, e) for u in late for e in early)
+        total += sum(u.over[k] + u.own_exposed for u in order) * p.px_mm  # across bare fabric / own fill
+        return total, order
+
+    # A fill color's few strokes are normally sewn with its fill (one thread
+    # change). But they must then wait for every fill they lie on, which can
+    # leave that color's jump threads uncovered. Sewing the strokes in a
+    # separate late pass costs a thread change; do it where it pays off.
+    split: frozenset[int] = frozenset()
+    best, order = arrange(split)
+    for v in sorted(lines):
+        if v in fills and v not in on_top:
+            cost, candidate = arrange(split | {v})
+            if cost < best:
+                split, best, order = split | {v}, cost, candidate
+
+    # With the order known, a jump can become a walk underneath the colors
+    # that are sewn later.
+    out = StitchPlan([])
+    for i, u in enumerate(order):
+        plan = u.plan
+        later = [w.color for w in order[i + 1 :] if w.has_fill and w.color != u.color]
+        if later and 0 < len(plan.jumps) <= routing.REROUTE_MAX_JUMPS:
+            plan = u.router.plan(u.pieces, np.isin(p.labels, later))
+        out.blocks.append((u.color, plan.runs))
+        earlier = {w.color for w in order[:i] if w.has_fill and w.color != u.color}
+        for j in plan.jumps:
+            out.jumps += 1
+            out.jump_mm += j.length() / 10
+            # Visible where it crosses bare fabric, or anything already sewn.
+            exposed = int(j.over[k]) + sum(int(j.over[d]) for d in earlier) + j.own_exposed
+            out.exposed_jump_mm += min(exposed * p.px_mm, j.length() / 10)
+    return out
+
+
+def build_pattern(p: Prepared, opts: DigitizeOptions, name: str, plan: StitchPlan | None = None) -> pe.EmbPattern:
+    plan = plan or plan_stitches(p, opts)
     pattern = pe.EmbPattern()
     pattern.extras["name"] = name
     pattern.extras["Name"] = name
     pos: tuple[float, float] | None = None
     current: int | None = None
 
-    for v, paths, max_len in blocks:
-        if not paths:
+    for v, runs in plan.blocks:
+        runs = [run for run in runs if run]
+        if not runs:
             continue
         if v != current:
             if current is not None:
@@ -924,30 +1132,16 @@ def build_pattern(p: Prepared, opts: DigitizeOptions, name: str) -> pe.EmbPatter
             pattern.add_thread(thread)
             current = v
 
-        # Greedy nearest-neighbor ordering; a path may be sewn in reverse.
-        remaining = list(paths)
-        while remaining:
-            if pos is None:
-                best, rev = 0, False
-            else:
-                best, rev, best_d = 0, False, math.inf
-                for i, path in enumerate(remaining):
-                    for r, end in ((False, path[0]), (True, path[-1])):
-                        d = (end[0] - pos[0]) ** 2 + (end[1] - pos[1]) ** 2
-                        if d < best_d:
-                            best, rev, best_d = i, r, d
-            path = remaining.pop(best)
-            if rev:
-                path = path[::-1]
-            start = path[0]
+        for run in runs:
+            start = run[0][0][0]
             if pos is None:
                 pattern.add_stitch_absolute(pe.JUMP, *start)
             elif math.dist(pos, start) > 10:  # > 1 mm: travel without sewing
                 if math.dist(pos, start) > TRIM_MM * 10:
                     pattern.add_stitch_relative(pe.TRIM)
                 pattern.add_stitch_absolute(pe.JUMP, *start)
-            _add_path(pattern, path, max_len)
-            pos = path[-1]
+            _add_run(pattern, run)
+            pos = run[-1][0][-1]
 
     if pos is None:
         raise EditError("empty_image", "Nothing left to stitch")
